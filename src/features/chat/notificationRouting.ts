@@ -8,19 +8,25 @@ const BUYER_ORDER_URL_PATTERN = /^\/buyer\/orders\/[A-Za-z0-9_-]{1,180}$/;
 const FARMER_ORDER_URL_PATTERN = /^\/farmer\/orders\/[A-Za-z0-9_-]{1,180}$/;
 const BUYER_GROUP_URL_PATTERN = /^\/buyer\/groups\/[A-Za-z0-9_-]{1,180}$/;
 const BUYER_PRODUCT_URL_PATTERN = /^\/buyer\/product\/[A-Za-z0-9_-]{1,180}$/;
+const FARMER_GROUP_URL_PATTERN = /^\/farmer\/groups(?:\/[A-Za-z0-9_-]{1,180})?$/;
+const FARMER_PRODUCT_URL_PATTERN = /^\/farmer\/products\/[A-Za-z0-9_-]{1,180}$/;
 
 function isAllowedUrl(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     (CHAT_URL_PATTERN.test(value) ||
       BUYER_ORDER_URL_PATTERN.test(value) ||
-      FARMER_ORDER_URL_PATTERN.test(value))
+      FARMER_ORDER_URL_PATTERN.test(value) ||
+      BUYER_GROUP_URL_PATTERN.test(value) ||
+      BUYER_PRODUCT_URL_PATTERN.test(value) ||
+      FARMER_GROUP_URL_PATTERN.test(value) ||
+      FARMER_PRODUCT_URL_PATTERN.test(value))
   );
 }
 
 /**
  * Only validated in-app deep links are followed. A tampered push payload can
- * never route outside the authenticated chat/order screens.
+ * never route outside the authenticated chat/order/group/product screens.
  */
 export function chatUrlFromData(data: PushData | null | undefined): string | null {
   const url = data?.url;
@@ -62,5 +68,6 @@ export function notificationHref(role: Role, url: string | null | undefined): st
   if (role === 'buyer' && BUYER_ORDER_URL_PATTERN.test(url)) return url;
   if (role === 'buyer' && (BUYER_GROUP_URL_PATTERN.test(url) || BUYER_PRODUCT_URL_PATTERN.test(url))) return url;
   if (role === 'farmer' && FARMER_ORDER_URL_PATTERN.test(url)) return url;
+  if (role === 'farmer' && (FARMER_GROUP_URL_PATTERN.test(url) || FARMER_PRODUCT_URL_PATTERN.test(url))) return url;
   return null;
 }

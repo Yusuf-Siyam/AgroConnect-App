@@ -57,6 +57,7 @@ export type Order = {
   pickupAddress?: PickupAddress;
   deliveryAddress?: DeliveryAddress;
   rejectionReason?: string;
+  cancellationReason?: string;
   stockAdjusted?: boolean;
   stockRestored?: boolean;
   statusHistory: OrderStatusEvent[];

@@ -1332,3 +1332,26 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 
 `git diff --check` is clean. Temurin JDK 21 was installed outside the repository at `/tmp/opencode/jdk21/jdk-21.0.13.1+2` because no Java was present on `PATH`; the first emulator attempt failed with `Error: Could not spawn \`java -version\`. Please make sure Java is installed and on your system PATH.` and was re-run successfully with the explicit JDK environment. No `.env` value, credential, key, secret or user image was opened, printed or committed. STEP 1 changed only `PROGRESS.md`; nothing was pushed.
 
+## Buyer completeness - STEP 2 backend/rules contracts (complete)
+
+- `serializeOrder()` now returns the stored `cancellationReason`, so the buyer order detail can display the reason the backend already saves.
+- Added one shared quantity-aware emergency pricing helper and used it in cart and checkout: when the requested quantity exceeds the deal's remaining stock, both calculate the base price. Wishlist now returns the same effective price plus emergency metadata, and the mobile wishlist schema accepts that metadata.
+- Cancelling an accepted emergency order now restores the deal's `soldQty` and reopens `sold_out` listings when stock becomes available again. Both the accept and cancel transactions now perform all Firestore reads before the first write, as required by Firestore transactions.
+- Group join responses now include `myParticipant`, so the buyer UI does not lose joined state until a manual reload.
+- Deep-link allowlists now accept validated buyer group/product and farmer group/product URLs, with role checks. Emergency notifications target farmer product URLs; group notifications give the farmer a farmer-only group URL instead of a buyer deep link.
+- The suspected `ownsParentGroup()` rules defect was real: the helper referenced a wildcard that is not in scope outside the `groupPurchases` match block. It now receives the parent group id explicitly. Direct emulator checks prove the group farmer can read a participant document and an unrelated buyer cannot.
+- Added `backend/tests/buyerContracts.emulator.test.ts` with seven one-scenario tests covering cancellation reason serialization, cart/checkout fallback above deal stock, wishlist emergency pricing, emergency `soldQty` restoration, join participation, farmer participant read and unrelated buyer denial. Registered the suite in `scripts/run-emulator-tests.mjs`.
+
+### STEP 2 verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| Mobile tests | `npm run test:mobile` | PASS — 141 tests / 25 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 67 tests / 16 suites, 0 failures. |
+| i18n check | `npm run check:i18n` | PASS — 114 TSX files have no literal user-facing strings. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21/jdk-21.0.13.1+2 PATH=/tmp/opencode/jdk21/jdk-21.0.13.1+2/bin:$PATH npm run test:emulators` | PASS — 20 suites / 138 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. The new suite is 7/7. |
+
+`git diff --check` is clean. The first emulator run exposed the pre-existing read-after-write transaction defect in emergency acceptance and a web-SDK `exists` assertion mistake in the new rules test; both were fixed and the complete gate was re-run from scratch. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
+

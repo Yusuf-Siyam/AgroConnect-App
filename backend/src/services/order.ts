@@ -7,7 +7,7 @@ import { getFirebaseAdmin } from '../config/firebase';
 import { HttpError } from '../middleware/error';
 import { getActiveEmergencyListingForProduct, normalizeEmergencyListing } from './emergencyListing';
 import { parseStoredProduct } from './product';
-import { getEffectiveProductPrice } from './pricing';
+import { getEffectiveProductPriceForQuantity } from './pricing';
 import { recomputeFarmerReputationsForOrder } from './reputation';
 import {
   assertAllowedOrderTransition,
@@ -87,6 +87,7 @@ const storedOrderSchema = z
     pickupAddress: pickupAddressSchema.optional(),
     deliveryAddress: deliveryAddressSchema.optional(),
     rejectionReason: z.string().optional(),
+    cancellationReason: z.string().optional(),
     stockAdjusted: z.boolean().optional(),
     stockRestored: z.boolean().optional(),
     statusHistory: z.array(statusEventSchema).default([]),
@@ -157,6 +158,7 @@ function serializeOrder(data: unknown): Order {
     ...(raw.pickupAddress ? { pickupAddress: raw.pickupAddress } : {}),
     ...(raw.deliveryAddress ? { deliveryAddress: raw.deliveryAddress } : {}),
     ...(raw.rejectionReason ? { rejectionReason: raw.rejectionReason } : {}),
+    ...(raw.cancellationReason ? { cancellationReason: raw.cancellationReason } : {}),
     ...(raw.stockAdjusted === undefined ? {} : { stockAdjusted: raw.stockAdjusted }),
     ...(raw.stockRestored === undefined ? {} : { stockRestored: raw.stockRestored }),
     statusHistory: raw.statusHistory.map(serializeStatusEvent),
@@ -416,14 +418,11 @@ export async function createOrderCheckout(
           new Date(),
         );
         if (normalized.status === 'active') {
-          const remaining = normalized.availableQty - normalized.soldQty;
-          if (item.quantity <= remaining) {
-            emergency = normalized;
-          }
+          emergency = normalized;
           break;
         }
       }
-      const pricing = getEffectiveProductPrice(product, emergency, new Date());
+      const pricing = getEffectiveProductPriceForQuantity(product, emergency, item.quantity, new Date());
       validatedItems.push({ item, product, pricing });
     }
 
@@ -556,6 +555,14 @@ export async function acceptFarmerOrder(sellerId: string, orderId: string): Prom
       productSnapshots.set(productId, productSnapshot);
     }
 
+    // Firestore requires every read before the first write in a transaction.
+    const emergencySnapshots = new Map<string, FirebaseFirestore.DocumentSnapshot>();
+    for (const item of order.items) {
+      if (item.sellerId !== sellerId || !item.emergencyListingId) continue;
+      const ref = firestore.collection('emergencyListings').doc(item.emergencyListingId);
+      emergencySnapshots.set(item.emergencyListingId, await transaction.get(ref));
+    }
+
     for (const [productId, required] of quantities) {
       const productSnapshot = productSnapshots.get(productId)!;
       const previousQuantity = Number(productSnapshot.get('stock'));
@@ -585,8 +592,8 @@ export async function acceptFarmerOrder(sellerId: string, orderId: string): Prom
       );
       for (const item of emergencyItems) {
         const listingRef = firestore.collection('emergencyListings').doc(item.emergencyListingId!);
-        const listingSnap = await transaction.get(listingRef);
-        if (!listingSnap.exists) continue;
+        const listingSnap = emergencySnapshots.get(item.emergencyListingId!);
+        if (!listingSnap?.exists) continue;
         const soldQty = Number(listingSnap.get('soldQty') ?? 0);
         const availableQty = Number(listingSnap.get('availableQty') ?? 0);
         const nextSold = soldQty + item.quantity;
@@ -708,6 +715,17 @@ export async function cancelOrder(
       productSnapshots.set(productId, productSnapshot);
     }
 
+    // All reads must precede writes. Accepting an emergency order incremented
+    // soldQty, so cancellation reads the listing here before restoring stock.
+    const emergencySnapshots = new Map<string, FirebaseFirestore.DocumentSnapshot>();
+    if (shouldRestore) {
+      for (const item of order.items) {
+        if (!item.emergencyListingId) continue;
+        const ref = firestore.collection('emergencyListings').doc(item.emergencyListingId);
+        emergencySnapshots.set(item.emergencyListingId, await transaction.get(ref));
+      }
+    }
+
     for (const [productId, entry] of quantities) {
       const productSnapshot = productSnapshots.get(productId)!;
       const previousQuantity = Number(productSnapshot.get('stock'));
@@ -735,6 +753,28 @@ export async function cancelOrder(
         createdAt: now,
         updatedAt: now,
       });
+    }
+
+    // Accepting an emergency order incremented soldQty; cancelling it must give
+    // that allowance back so the deal can be bought by someone else.
+    if (shouldRestore) {
+      for (const item of order.items) {
+        if (!item.emergencyListingId) continue;
+        const listingRef = firestore.collection('emergencyListings').doc(item.emergencyListingId);
+        const listingSnap = emergencySnapshots.get(item.emergencyListingId);
+        if (!listingSnap?.exists) continue;
+        const soldQty = Number(listingSnap.get('soldQty') ?? 0);
+        const availableQty = Number(listingSnap.get('availableQty') ?? 0);
+        const nextSold = Math.max(0, soldQty - item.quantity);
+        const expiresAt = listingSnap.get('expiresAt');
+        const stillValid = typeof expiresAt === 'string' && new Date(expiresAt).getTime() > Date.now();
+        const previousStatus = listingSnap.get('status');
+        const status =
+          previousStatus === 'sold_out' && nextSold < availableQty
+            ? stillValid ? 'active' : 'expired'
+            : previousStatus;
+        transaction.update(listingRef, { soldQty: nextSold, status, updatedAt: now });
+      }
     }
 
     const event = createStatusEvent({

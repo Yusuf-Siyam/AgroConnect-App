@@ -172,7 +172,7 @@ export async function createEmergencyListing(
     farmerId,
     'emergency_listing_created',
     { listingId, productId: input.productId },
-    { productId: input.productId, url: `/buyer/product/${input.productId}` },
+    { productId: input.productId, url: `/farmer/products/${input.productId}` },
   ).catch(() => undefined);
 
   return requireOwnedEmergencyListing(farmerId, listingId);
@@ -211,7 +211,7 @@ export async function updateEmergencyListing(
       farmerId,
       'emergency_listing_cancelled',
       { listingId, productId: current.productId },
-      { productId: current.productId, url: `/buyer/product/${current.productId}` },
+      { productId: current.productId, url: `/farmer/products/${current.productId}` },
     ).catch(() => undefined);
     return requireOwnedEmergencyListing(farmerId, listingId);
   }

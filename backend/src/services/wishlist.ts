@@ -5,7 +5,9 @@ import { getFirebaseAdmin } from '../config/firebase';
 import { HttpError } from '../middleware/error';
 import type { WishlistResponse } from '../types/buyerState';
 import type { WishlistQuery } from '../validators/buyerState';
+import { getActiveEmergencyListingForProduct } from './emergencyListing';
 import { parseStoredProduct } from './product';
+import { getEffectiveProductPrice } from './pricing';
 
 const storedWishlistSchema = z.object({
   ownerId: z.string(),
@@ -31,7 +33,21 @@ export async function getWishlist(buyerId: string, query: WishlistQuery): Promis
       if (!productSnapshot.exists || productSnapshot.get('deleted') === true) return null;
       const product = parseStoredProduct(productSnapshot.data());
       if (product.status !== 'active' || product.stock <= 0) return null;
-      return product;
+      const listing = await getActiveEmergencyListingForProduct(product.id);
+      const effective = getEffectiveProductPrice(product, listing);
+      return {
+        ...product,
+        price: effective.unitPrice,
+        emergency: listing
+          ? {
+              id: listing.id,
+              discountPercent: listing.discountPercent,
+              discountedPrice: listing.discountedPrice,
+              expiresAt: listing.expiresAt,
+              availableQty: Math.max(0, listing.availableQty - listing.soldQty),
+            }
+          : undefined,
+      };
     }),
   );
 

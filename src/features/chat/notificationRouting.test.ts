@@ -74,4 +74,28 @@ describe('push routing helpers', () => {
   it('rejects a malformed order target from push data', () => {
     assert.equal(notificationUrlFromData({ url: '/buyer/orders/order-1?evil=1' }), null);
   });
+
+  it('accepts a validated buyer group target from push data', () => {
+    assert.equal(notificationUrlFromData({ url: '/buyer/groups/group-1' }), '/buyer/groups/group-1');
+  });
+
+  it('accepts a validated buyer product target from push data', () => {
+    assert.equal(notificationUrlFromData({ url: '/buyer/product/product-1' }), '/buyer/product/product-1');
+  });
+
+  it('routes a buyer group target only for the buyer role', () => {
+    assert.equal(notificationHref('buyer', '/buyer/groups/group-1'), '/buyer/groups/group-1');
+  });
+
+  it('denies a buyer group target to a farmer', () => {
+    assert.equal(notificationHref('farmer', '/buyer/groups/group-1'), null);
+  });
+
+  it('routes a farmer group target only for the farmer role', () => {
+    assert.equal(notificationHref('farmer', '/farmer/groups/group-1'), '/farmer/groups/group-1');
+  });
+
+  it('routes a farmer product target only for the farmer role', () => {
+    assert.equal(notificationHref('farmer', '/farmer/products/product-1'), '/farmer/products/product-1');
+  });
 });

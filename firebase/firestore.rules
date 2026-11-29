@@ -35,9 +35,11 @@ service cloud.firestore {
       return signedIn() && get(/databases/$(database)/documents/products/$(productId)).data.sellerId == request.auth.uid;
     }
 
-    function ownsParentGroup(field) {
+    // The parent id must be passed in: wildcard names are not in scope inside
+    // helper functions declared outside the matching rule block.
+    function ownsParentGroup(parentGroupId, field) {
       return signedIn()
-        && get(/databases/$(database)/documents/groupPurchases/$(groupPurchaseId)).data.get(field, null)
+        && get(/databases/$(database)/documents/groupPurchases/$(parentGroupId)).data.get(field, null)
           == request.auth.uid;
     }
 
@@ -241,7 +243,7 @@ service cloud.firestore {
       allow write: if false;
 
       match /participants/{buyerId} {
-        allow read: if isAdmin() || ownsField('buyerId') || ownsParentGroup('farmerId');
+        allow read: if isAdmin() || ownsField('buyerId') || ownsParentGroup(groupPurchaseId, 'farmerId');
         allow write: if false;
       }
     }

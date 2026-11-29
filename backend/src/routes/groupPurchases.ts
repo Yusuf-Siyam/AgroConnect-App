@@ -98,7 +98,11 @@ export function createGroupPurchasesRouter(): Router {
       return;
     }
     try {
-      res.status(201).json(await joinGroupPurchase(params.data.groupId, req.auth!.uid, body.data));
+      const result = await joinGroupPurchase(params.data.groupId, req.auth!.uid, body.data);
+      res.status(201).json({
+        ...result,
+        group: { ...result.group, myParticipant: result.participant },
+      });
     } catch (error) {
       next(error);
     }

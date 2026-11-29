@@ -37,3 +37,19 @@ export function getEffectiveProductPrice(
     priceSource: 'base',
   };
 }
+
+/**
+ * Cart and checkout must make the same price decision for the same quantity.
+ * A deal cannot cover more than its remaining stock, so an over-limit quantity
+ * falls back to the base price in both places.
+ */
+export function getEffectiveProductPriceForQuantity(
+  product: Pick<Product, 'id' | 'price'>,
+  listing: EmergencyListing | null | undefined,
+  quantity: number,
+  now = new Date(),
+): EffectivePrice {
+  const remaining = listing ? listing.availableQty - listing.soldQty : 0;
+  if (quantity > remaining) return getEffectiveProductPrice(product, null, now);
+  return getEffectiveProductPrice(product, listing, now);
+}

@@ -8,7 +8,7 @@ import type { Product } from '../types/product';
 import type { AddCartItemInput, UpdateCartItemInput } from '../validators/buyerState';
 import { getActiveEmergencyListingForProduct } from './emergencyListing';
 import { parseStoredProduct } from './product';
-import { getEffectiveProductPrice } from './pricing';
+import { getEffectiveProductPriceForQuantity } from './pricing';
 
 const storedCartItemSchema = z.object({
   productId: z.string(),
@@ -119,7 +119,7 @@ async function toCartItem(stored: StoredCartItem, buyerId: string): Promise<Cart
 
   const product = parseStoredProduct(productSnapshot.data());
   const emergency = await getActiveEmergencyListingForProduct(product.id);
-  const effective = getEffectiveProductPrice(product, emergency);
+  const effective = getEffectiveProductPriceForQuantity(product, emergency, stored.quantity);
 
   if (product.sellerId === buyerId) {
     return {

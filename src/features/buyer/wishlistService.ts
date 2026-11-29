@@ -23,6 +23,15 @@ const productSchema = z.object({
   deleted: z.boolean().default(false),
   createdAt: z.string(),
   updatedAt: z.string(),
+  emergency: z
+    .object({
+      id: z.string(),
+      discountPercent: z.number(),
+      discountedPrice: z.number(),
+      expiresAt: z.string(),
+      availableQty: z.number().int(),
+    })
+    .optional(),
 });
 
 const listSchema = z.object({

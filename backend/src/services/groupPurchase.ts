@@ -93,16 +93,25 @@ function evaluateStatus(group: GroupPurchase, now = new Date()): GroupPurchase['
 
 async function notifyParticipants(group: GroupPurchase, type: 'group_successful' | 'group_failed'): Promise<void> {
   const snap = await participants(group.id).where('status', '==', 'joined').get();
-  const targets = snap.docs.map((doc) => parseParticipant(doc.data()).buyerId);
-  if (type === 'group_successful') targets.push(group.farmerId);
-  const uniqueTargets = [...new Set(targets)];
+  const recipients = snap.docs.map((doc) => ({
+    userId: parseParticipant(doc.data()).buyerId,
+    url: `/buyer/groups/${group.id}`,
+  }));
+  // The farmer must never receive a buyer-only deep link.
+  if (type === 'group_successful') {
+    recipients.push({ userId: group.farmerId, url: '/farmer/groups' });
+  }
+  const uniqueRecipients = new Map<string, string>();
+  for (const recipient of recipients) {
+    if (!uniqueRecipients.has(recipient.userId)) uniqueRecipients.set(recipient.userId, recipient.url);
+  }
   await Promise.all(
-    uniqueTargets.map(async (userId) =>
+    [...uniqueRecipients].map(async ([userId, url]) =>
       notifyUser(
         userId,
         type,
         { groupId: group.id, productId: group.productId },
-        { productId: group.productId, url: `/buyer/groups/${group.id}` },
+        { productId: group.productId, url },
       ).catch(() => undefined),
     ),
   );
