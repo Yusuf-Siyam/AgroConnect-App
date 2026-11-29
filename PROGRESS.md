@@ -1191,3 +1191,144 @@ Run after the code change:
 - The earlier `1 mon = 40 kg` unit question remains with the product owner; routing work did not change pricing or units.
 - No files were pushed and no `.env` value, credential, key, secret or user image was opened, printed or committed.
 
+## Buyer completeness - STEP 1 read-only audit (2026-11-29)
+
+This STEP changed **only this document**. No route, screen, component, service, backend route, schema, rule, index, locale, test or configuration file was touched. No `.env`, credential, key, secret or user image was opened, printed or committed. Baseline: clean tree at `a971d25`; Expo SDK 58 (`package.json:10,21`); npm project (`package-lock.json`, no `bun.lock`). Five independent read-only audits covered buyer screens/services, backend APIs, rules/indexes/tests/seed, cross-role flows, and the shared design system. Every verdict below is code-derived; runtime-only behavior is explicitly marked UNVERIFIED.
+
+### A. Buyer connectivity matrix
+
+`WORKS` = request/response/route/state handling agree in code. `BROKEN` = concrete code-level defect. `UNCERTAIN` = runtime/config/large-data edge not provable statically. `NOT BUILT` = no implementation exists.
+
+| Buyer action | Screen / UI | Service → HTTP | Response assumed + states | Coverage | Verdict |
+|---|---|---|---|---|---|
+| Home / marketplace grid | `src/app/buyer/(tabs)/index.tsx:29-37,85-116` | `listMarketplaceProducts` → `GET /api/marketplace/products?search,category,minPrice,maxPrice,district,unit,inStock,sort,limit,offset` (`src/features/buyer/marketplaceService.ts:23-90`) | `ProductList{items,total,limit,offset}`; loading/error/empty/retry, load-more | `backend/tests/phase06A.emulator.test.ts:157,201` | WORKS; backend filters/pages in memory (`services/marketplace.ts:57-87`) |
+| Categories | `src/app/buyer/(tabs)/index.tsx:67-82` | `listCategories` → `GET /api/categories` (`marketplaceService.ts:93-143`) | `CategoryList{items}` | `phase06A.emulator.test.ts:192` | WORKS |
+| Search | `src/app/buyer/(tabs)/index.tsx:51-58` | Same marketplace query; resets offset | Backend substring match (`services/marketplace.ts:63-74`) | Same as home | WORKS |
+| Filters + sort | `src/components/buyer/FilterSheet.tsx:21-47,116-161` | `category,unit,minPrice,maxPrice,district,inStock,sort` | Backend enum at `backend/src/validators/marketplace.ts:6-26` | `phase06A.emulator.test.ts:157` | WORKS |
+| Pagination | Marketplace `index.tsx:33-35,109-116`; wishlist `wishlist/index.tsx:20-26,106-113`; orders `orders/index.tsx:23-34,85-92`; reviews `ReviewSection.tsx:28-34,82-89`; groups `groups/index.tsx:27-45,95-103` | `limit`/`offset` on each list endpoint | Envelope with `total`, append on "Load more" | Emulator list tests per area | WORKS logically; no cursor pagination, backend slices in memory |
+| Product detail / price / stock | `src/app/buyer/product/[id].tsx:33-41,87-94,117-135,163` | `getMarketplaceProduct` → `GET /api/marketplace/products/:id` | `PublicProduct` + reputation; draft/deleted rejected (`services/product.ts:110-133`) | `phase06A.emulator.test.ts:296-306` | WORKS |
+| Gallery | `src/app/buyer/product/[id].tsx:98-115` | Images carried in product response | `Image` + `common.noImage` placeholder | No screen test | WORKS with a11y gap: no label, zoom or press handler |
+| Farmer profile + reputation | `src/app/buyer/farmer/[farmerId].tsx:19-23,45-71` | `GET /api/farmers/:id`, `GET /api/reputation/:id` | Public allow-list; no phone/email/address (`services/marketplace.ts:90-130`) | `phase06A.emulator.test.ts:313`; `phase11-reputation.emulator.test.ts:286` | WORKS |
+| Emergency deals | `src/app/buyer/(tabs)/deals/index.tsx:16-50` | `listEmergencyDeals` → `GET /api/emergency-listings/public?limit=100` | `{items,total,limit,offset}`; states present | `phase11-emulator.test.ts:110-177` covers pricing, not `/public` directly | WORKS ≤100; no next-page UI |
+| Group deals list | `src/app/buyer/(tabs)/groups/index.tsx:27-103` | `GET /api/group-purchases?status,limit,offset` | List envelope; loading/error/empty/manual paging | `phase11-group.emulator.test.ts:100-420` | WORKS |
+| Group detail / join / leave | `src/app/buyer/(tabs)/groups/[id].tsx:20-94` | `GET /:id`, `POST /:id/join`, `POST /:id/leave` (`groupService.ts:13-89`) | Detail adds `myParticipant` at `backend/src/routes/groupPurchases.ts:66-70`; join returns `getGroupPurchase(groupId)` with no buyer id (`services/groupPurchase.ts:367-374`) | `phase11-group.emulator.test.ts` (flow-level) | **BROKEN**: UI adopts `res.group` at `:38-40`, so joined state/quantity disappears after join until reload; initial fetch has no error branch (`:20-32`) |
+| QR trace | `src/app/buyer/(tabs)/trace.tsx:56-147` | `POST /api/product-batches/trace` `{code}` | Privacy allow-list response (`types/productBatch.ts:29-42`); scan lock resets after failure (`trace.tsx:64-80`) | `phase11-batch.emulator.test.ts:116-200` | WORKS; UNCERTAIN for short codes (backend requires ≥16 at `validators/productBatch.ts:44-48`, mobile checks only non-empty `:76-80`) |
+| Cart add / update / remove / clear | `product/[id].tsx:43-50`; `cart/index.tsx:43-55,126-175` | `GET /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:productId`, `DELETE /api/cart` (`cartService.ts:7-89`) | `CartResponse{items,total,farmerCount,...}`; backend `total` is item count (`services/cart.ts:187-190`), screens recompute money from `lineTotal` (`cart/index.tsx:81`) | `phase06B.emulator.test.ts:174,231` | WORKS; no per-row pending state or confirm for remove/clear |
+| Wishlist | `product/[id].tsx:51-65,178-185`; `wishlist/index.tsx:20-113` | `GET /api/wishlist`, `POST/DELETE /api/wishlist/items/:productId` | Raw `Product[]`, no emergency price fields (`services/wishlist.ts:22-45`; mobile schema `wishlistService.ts:7-26`) | `phase06B.emulator.test.ts:340` | WORKS for add/remove; **BROKEN** pricing consistency; saved-state limited to first 100 items (`product/[id].tsx:38-41`) |
+| Checkout form + place order | `src/app/buyer/checkout/index.tsx:45-59,92-117,152-167` | `POST /api/orders` with stable `checkoutId` + delivery address (`orderService.ts:12-59`) | `OrderCheckout`; one pending order per farmer; UUID idempotency (`services/order.ts:346-355`) | `phase07A.emulator.test.ts:221,289` | WORKS for Phase 07A; `deliveryFee: null` at `services/order.ts:473,495,510` |
+| Orders list + status filter | `orders/index.tsx:19-92` | `GET /api/orders/mine?status,limit,offset` | `OrderList` with `total` | `phase07A.emulator.test.ts:277-286` | WORKS |
+| Order detail + cancel | `orders/[id].tsx:26-46,119-169` | `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Cancel reason stored at `services/order.ts:753` and retained by the passthrough schema (`:64-96`), but `serializeOrder()` (`:141-165`) does not return it | `phase07A.emulator.test.ts:339,388` | WORKS for cancel; **BROKEN** reason display; local reason has no min-3 check vs `validators/order.ts:41-45` |
+| Delivery code | `components/buyer/BuyerDeliveryCard.tsx:40-47` | `GET /api/delivery/buyer/orders/:id/delivery` (`deliveryService.ts:168-176`) | Code present only after `collected` (`services/delivery.ts:553-560`) | `phase08.emulator.test.ts:345-380` | WORKS with seeded paid order |
+| Live tracking | `BuyerDeliveryCard.tsx:20-24,48-60` | Same GET, one-shot `useQuery` | Coordinates rendered with device `toLocaleString()` (`:55`) | No hook-level test | **BROKEN**: no `refetchInterval`/subscription; error branch returns `null` (`:27`) |
+| Review submission | `components/buyer/ReviewSection.tsx:24-122` | `GET /api/reviews/eligibility/:productId`, `GET /api/reviews`, `POST /api/reviews` | Delivered-order gate (`services/review.ts:54-83`); transactional rating (`:101-178`) | `phase06B.emulator.test.ts:382` (fixture) | WORKS with delivered order; UNREACHABLE in normal app (see B) |
+| Messages | `src/app/chat/index.tsx:19-41,52-70`; `[chatId].tsx:30-53,96-116` | REST chat + Firestore realtime READ listeners | Participant/support-admin scope; name/role only in `participantInfo` (`types/chat.ts:6-10`) | `phase10A.emulator.test.ts:160-289` | WORKS |
+| Transporter chat from order | `orders/[id].tsx:97-99` | Backend requires delivery job + assigned transporter (`services/chat.ts:205-226`) | Button shown on `paid+` status only | `phase10G.emulator.test.ts:389-632` | UNCERTAIN/UNREACHABLE in normal app |
+| Notifications | `components/chat/NotificationCenter.tsx:18-139`; bridge `:27-43` | `GET /api/notifications`, unread count, read-all/single read; realtime listener | Params exclude message text/delivery codes (`types/notification.ts:23-32`) | `phase10B.emulator.test.ts:182-343` | WORKS for list/read; deep links BROKEN (see C) |
+| Profile | `src/app/profile/index.tsx:29-53,66-123`; `buyer/(tabs)/profile.tsx:1` | `GET /api/auth/me`, `PATCH /api/auth/profile` | `UserProfileResponse`; no role escalation accepted | Phase 3 emulator suite | WORKS |
+| Addresses | Checkout manual fields `checkout/index.tsx:112-117` | No saved-address endpoint or mobile form | — | — | **NOT BUILT** |
+| Language switch | `components/common/LanguageSwitcher.tsx:18-35`; store `src/store/locale.ts:16-33` | Local persistence; best-effort profile mirror (`LanguagePreferenceSync.tsx:25-50`) | Bangla default, bn/en parity | `keyParity.test.ts`, `translate.test.ts` | WORKS; profile mirror skipped without API config (`AuthProvider.tsx:404-414`) |
+
+Contract guard check: all buyer-facing endpoints with input use Zod (`backend/src/validators/marketplace.ts`, `buyerState.ts`, `order.ts`, `emergencyListing.ts`, `groupPurchases.ts`, `productBatch.ts`, `chat.ts`, `auth.ts`); no-input endpoints use strict empty schemas (`validators/validation.ts:3-10`). All writes go through backend routes; client Firestore use is READ-only for chat/notifications. No fake data, mock success or hardcoded demo numbers were found in real app paths.
+
+Test gap: no mobile screen/service tests exist for marketplace, cart, wishlist, checkout/place-order, orders/cancel, delivery code/tracking, reviews, trace, emergency deals, profile/language; only `reputation.test.ts`, group service cases imported through `farmer/groupService.test.ts:7-12`, and shared i18n/navigation/chat tests exist under `src/**/*.test.ts*`.
+
+### B. Cross-role end-to-end flow matrix
+
+| Flow | Verdict | Code proof |
+|---|---|---|
+| **A** Farmer creates product → buyer finds → cart → checkout → one order per farmer → farmer accept/reject → buyer status/history → cancel + stock restore | WORKS for normal price; BROKEN for emergency variant | Product form writes via API (`components/product/ProductForm.tsx:55,71-72,311-316`); active-products query (`services/marketplace.ts:26-31`); live cart pricing (`services/cart.ts:95-181`); one order per seller (`services/order.ts:430-500`); accept/reject/cancel (`:520-765`); status history in `orders/[id].tsx:126-143`; order notifications (`services/orderStatus.ts:143-166`). Accept increments emergency `soldQty` (`services/order.ts:583-597`) but cancel restores only product stock (`:689-738`). |
+| **B** Payment → `paid` | **NOT BUILT (must stay so)** | Only system transition `accepted -> paid` exists (`services/orderStatus.ts:36,52`); API guard allows only `accepted/rejected/cancelled` (`:28-36,79-83`); Phase 07B hook is a no-op (`:123-135`); checkout stores `deliveryFee: null`; buyer sees only status + history at `accepted`. Phase 07B, gateway credentials and transaction history remain deferred. |
+| **C** Paid order → job → verified transporter → collect code → live location → delivered → review → earnings | **BROKEN in normal app**; works only with dev seed/emulator fixtures | Job creation requires `status === 'paid'` and positive `deliveryFee` (`services/delivery.ts:146-168,220-221`); no route calls the creator (`:58-195`); only caller outside tests is `backend/src/scripts/seedDevPaidOrder.ts:146-176`. Verification is backend/admin-only (`services/transporter.ts:99-114`), no mobile submit/review surface (`transporter/profile.tsx:93-98,122-126`; `routes/admin.ts:11`). Codes/location/earnings logic exists (`services/delivery.ts:417-449,455-533,577-602`) but mobile tracking is foreground-only 15 s / 5 s (`useForegroundLocation.ts:8-10`). Review eligibility requires `delivered` (`services/review.ts:54-65`). |
+| **D** Emergency propagation / group success / QR trace / reputation / chats / notification recipients | Mixed | Emergency price propagates to marketplace, detail, cart and checkout (`emergencyListing.ts:243-278`, `marketplace.ts:40-54`, `cart.ts:121-180`, `order.ts:401-447`) but **not** to wishlist (`wishlist.ts:22-45`). Group success/failure creates orders and notifications (`groupPurchase.ts:122-223,298-417`). QR trace works via allow-list (`productBatch.ts:191-248`). Review recomputes reputation (`review.ts:180-181`; `reputation.ts:181-192`). Buyer-farmer chat works (`farmer/[farmerId].tsx:69-71`, `farmer/(tabs)/orders/[id].tsx:133-137`, `services/chat.ts:165-195`). Group/product notification URLs are declared but rejected by the allowlist (`notificationRouting.ts:9-18,55-65`); emergency notifications send buyer URLs to farmers (`emergencyListing.ts:171-176,210-215`). |
+
+### C. Role-by-role defects (buyer-impacting first)
+
+**Blocker / P0**
+1. No normal app path creates a delivery job: checkout sets `deliveryFee: null` (`services/order.ts:473,495,510`) and job creation requires paid + positive fee (`services/delivery.ts:146-168`). Payment cannot be added in this task, so the full paid-to-delivered chain remains dev-seed-only.
+2. Transporter cannot become verified in-app: jobs require verification (`services/delivery.ts:230-242,282-339`); only backend service changes it (`services/transporter.ts:99-114`); no mobile or admin surface.
+3. Suspected rules defect: `ownsParentGroup()` is declared at top-level (`firebase/firestore.rules:38-42`) but references the wildcard `groupPurchaseId`, which is only in scope inside `match /groupPurchases/{groupPurchaseId}` (`:239-246`). The emulator loads these rules without a compile error, and no existing test exercises that participant-read branch, so this is UNVERIFIED rather than proven broken; add a direct rules test before relying on it.
+
+**Major / P1 (buyer impact)**
+4. Group join loses participation state (matrix A).
+5. Cancellation reason never reaches UI: stored at `services/order.ts:753` and retained by the passthrough schema, but omitted by `serializeOrder()` (`:141-165`).
+6. Emergency cart price can differ from charged price: cart applies emergency price unconditionally (`services/cart.ts:121-139,165-180`), checkout only when `quantity <= availableQty - soldQty` (`services/order.ts:401-427`).
+7. Cancel of an accepted emergency order does not restore `soldQty` (`services/order.ts:689-738`).
+8. Wishlist shows base price while marketplace/cart/checkout use emergency price (`services/wishlist.ts:22-45`; `wishlistService.ts:7-26`).
+9. Buyer live tracking is a one-shot snapshot with swallowed errors (`BuyerDeliveryCard.tsx:20-27,48-60`).
+10. Notification deep links reject declared group/product URLs (`notificationRouting.ts:9-18,30-33,55-65`); group success/failure targets farmer recipients at a buyer URL (`services/groupPurchase.ts:94-108`).
+11. Realtime notification previews drop non-chat params/targets (`useChat.ts:80-97`) vs REST (`services/notifications.ts:100-123`); header badge and center counts use different sources (`DashboardHeader.tsx:20-21`, `useNotificationCenter.ts:23-27`).
+
+**Minor / P2**
+12. Raw group status text in buyer/farmer screens (`buyer/(tabs)/groups/index.tsx:77`, `[id].tsx:71`, `farmer/groups/index.tsx:159`); farmer schema omits `failureReason` (`farmer/groupService.ts:5-21` vs `buyer/groupService.ts:27`).
+13. Farmer order amounts unformatted (`farmer/(tabs)/orders/[id].tsx:79,90`; `index.tsx:68-71`); literal `BDT` in transporter UI (`jobs.tsx:103`, `deliveries/[id].tsx:112-113`, `profile.tsx:146`).
+14. Cart remove/clear and wishlist remove have no confirmation or per-row pending state (`cart/index.tsx:126-148,144-175`; `wishlist/index.tsx:97-102`); cart update/remove not double-submit guarded.
+15. Group screens omit shared header/back button (`buyer/(tabs)/groups/index.tsx:55-58`, `[id].tsx:67-95`) though back fallback logic exists (`backNavigation.ts:80-95`).
+16. Language preference can be overwritten by a stale device value (`LanguagePreferenceSync.tsx:25-50`) and mirror is skipped without API config (`AuthProvider.tsx:404-414`).
+17. No API 401 recovery: `src/services/api.ts:20-40` has only a request interceptor.
+18. Dev seed is guarded (`seedDevPaidOrder.ts:9-14`) but uses no `[DEMO]` naming and no `seed:dev-demo` script (`package.json:63`).
+
+### D. Queries and indexes
+
+All buyer-caused equality + `orderBy` combinations have matching composite indexes in `firebase/firestore.indexes.json`; no missing production index was found in the audited set:
+
+| Query | Code | Index |
+|---|---|---|
+| `products deleted==false, status==active, createdAt desc` | `services/marketplace.ts:27-31` | `firestore.indexes.json:154-170` |
+| Effective emergency price `productId==, status==active, limit(5)` | `services/emergencyListing.ts:91-99`; `services/order.ts:401-407` | `:494-506` |
+| Public farmer profile `sellerId/deleted/status` + count | `services/marketplace.ts:91-115` | `:172-192` |
+| Emergency deals `status==active, createdAt desc` | `services/emergencyListing.ts:243-248` | `:508-520` |
+| Buyer orders `buyerId==[, status==], createdAt desc` | `services/order.ts:303-309` | `:76-106` |
+| Review eligibility `buyerId==, status==delivered`; reviews `productId==, createdAt desc` | `services/review.ts:54-60,85-91` | `:294-306`, `:252-264` |
+| Reputation recompute `reviews.sellerId==`, `orders.sellerIds array-contains` | `services/reputation.ts:145-147,215-222` | `:266-278`, `:44-56` |
+| Chats `participants array-contains, updatedAt desc`; messages `createdAt asc` + implicit `__name__` | `useChat.ts:129-134,209-210`; `services/chat.ts:426-459` | `:378-390`; automatic |
+| Notifications `userId==[, readAt==null], createdAt desc` | `services/notifications.ts:215-228`; `useChat.ts:245-249` | `:406-436` |
+| Delivery `deliveryJobs.orderId==, limit(1)` | `services/delivery.ts:535-544` | single-field automatic |
+| Groups `createdAt desc`; participation doc read | `services/groupPurchase.ts:238-253,432-436` | single-field / `:522-534` unused by buyer path |
+| Trace `productBatches.code==, limit(1)` | `services/productBatch.ts:191-193` | single-field automatic |
+
+Gaps: emulators do not enforce composite indexes, so the passing suites do **not** prove production index correctness. Marketplace, wishlist, emergency, groups, batches and farmer products fetch the whole matching set into memory before filtering/paging (`marketplace.ts:57-87`, `wishlist.ts:28-44`, `emergencyListing.ts:248-278`, `groupPurchase.ts:245-259`, `productBatch.ts:138-151`, `product.ts:144-171`) — correctness holds but cost grows with collection size. Emergency uniqueness triple equality (`emergencyListing.ts:139-152`) has no exact manual index and relies on index merging. No query was found that writes client-side or bypasses the backend.
+
+### E. Privacy, rules and seed
+
+- Good: farmer public profile allow-list (`services/marketplace.ts:90-130`); batch trace allow-list (`types/productBatch.ts:29-42`); chat participant info limited to displayName/role (`types/chat.ts:6-10`); notification params exclude message text and delivery codes (`types/notification.ts:23-32`); orders/status history/checkouts/carts/wishlists/chats/notifications/device tokens are backend-write-only and participant-scoped (`firestore.rules:84-178`); batch codes fully denied (`:216-225`).
+- **Privacy defects:** `transporters/{id}` allows public reads (`firestore.rules:118-123`) while serialized profiles contain phone/plate/district (`services/transporter.ts:27-40`); `reviews` are world-readable (`firestore.rules:180-190`) while serialized reviews include `buyerId` and free text (`services/review.ts:39-51`); any signed-in user can directly read raw emergency/group documents (`:227-247`) although the REST endpoints use allow-lists (`emergencyListing.ts:258-270`, `groupPurchases.ts:66-70`).
+- Suspected defect C3 above affects the `participants` read authorization path; it is unverified because no test exercises it, although the emulator loads the rules file.
+- No `storage.rules` file exists and `firebase.json:1-18` configures only auth/firestore/ui; do not assume Storage rule coverage.
+- Seed `backend/src/scripts/seedDevPaidOrder.ts` requires `FIRESTORE_EMULATOR_HOST` (`:9-11`) and refuses `NODE_ENV=production` (`:12-14`), but is named `seed:dev-paid-order` (`package.json:63`), uses no `[DEMO]` sample names, and creates only one paid-order walkthrough (no cart/wishlist/group/emergency/notification data). Emulator tests cannot validate rules deployment or composite indexes.
+
+### F. UI/UX and formatting
+
+- Reuse now: `AppText`, `Button` (busy/disabled, `min-h-12`), `Card`, `Screen` (safe area/keyboard/scroll), `StateView` (loading/error/empty), `TextField`, `SelectField`, `SearchableSelectField`, `DatePickerField`, `LanguageSwitcher`, `RoleGuard`, `DashboardHeader`, `NavigationBackButton`/`NavigationBackLink`, `AndroidBackHandler`, role page wrappers, `BuyerTabs`, buyer `ProductCard`, `FilterSheet`, `ReputationBadge`, `ReviewSection`, `BuyerDeliveryCard`, `StartChatButton`, notification components, `formatNumber`/`toKilograms`/`unitConversionLabel` (`src/utils/units.ts:1-25`), named `MAUND_TO_KG = 40` with owner confirmation pending (`src/features/farmer/types.ts:60-61`, `backend/src/utils/units.ts:3-4`).
+- Missing shared pieces: `PriceTag`, `QuantityStepper`, `StatusBadge`, `Timeline`, `Skeleton`, standalone `ConfirmDialog`, `Toast`, `FormField`, `StatCard`, `SectionHeader`, tab icons/badges, a centered max-width container, and a date/time formatter. Prices/statuses/steps are inlined across buyer screens; native `Alert.alert` substitutes for dialogs/toasts.
+- Formatting: no currency formatter; BDT appears only as literal text on transporter screens (`jobs.tsx:103` etc.) and nowhere on buyer cart/checkout totals (`cart/index.tsx:161-164`, `checkout/index.tsx:147-149`). `formatNumber` uses `bn-BD`/`en-BD` grouping only (`units.ts:21-25`). Mobile dates use device locale/timezone `toLocaleString()`/`toLocaleDateString()` (buyer orders detail `:77,138`, deals `:47`, product detail `:126`, groups `[id].tsx:74`, delivery card `:55`, profile `:142`); the only explicit `Asia/Dhaka` is the weather request (`backend/src/services/weather.ts:161`). `unitConversionLabel` returns hardcoded text (`units.ts:17-19`) despite `buyer.product.unitConversion` existing (`en.ts:417`, `bn.ts:419`). Raw category/enum/ID text appears at buyer `ProductCard.tsx:34`, deals `:42,45`, group screens `:77`, and seller IDs on detail screens.
+- Localization: en/bn key parity passes (`keyParity.test.ts:8-20`, 787 keys each); `check:i18n` scans TSX only (`scripts/check-i18n.mjs:5-23`) so `.ts` helper strings and duplicated notification templates (`notificationText.ts:9-75` vs `backend/src/services/notificationTemplates.ts:15-76`) are outside its reach. Bangla is the first-launch default (`store/locale.ts:16-35`, `AppLocaleProvider.tsx:9-19`).
+- Accessibility/touch: shared buttons/inputs meet 48 dp and expose roles; gaps include unlabeled deal/group `Pressable` cards (`deals/index.tsx:34-49`, `groups/index.tsx:72-91`), unlabeled gallery images (`product/[id].tsx:98-115`), sub-48-px header links (`DashboardHeader.tsx:36-62`), no zoom, and no confirmations for destructive cart/wishlist actions. No skeleton loaders or pull-to-refresh exist. Double-submit is guarded for checkout, cancel, add-to-cart/wishlist, trace, review, group join/leave and chat, but not per-row cart update/remove.
+
+### G. Final defect list and six-step repair plan
+
+Severity order: (1) no paid/delivery job source and no in-app transporter verification — constrained by deferred Phase 07B, so only emulator/seed verification is possible; (2) group join participation loss, cancellation reason omission, emergency price/soldQty inconsistency, wishlist pricing; (3) broken deep links and notification recipient routing; (4) privacy/rules defects and rules helper scope; (5) no Dhaka/BDT shared formatting, missing shared UI primitives, a11y/confirmation gaps; (6) seed naming/safety and missing buyer tests.
+
+Planned implementation steps (one commit each, checks after every step):
+
+- **STEP 2 - backend/rules contracts:** serialize cancellation reason; make join return buyer participation; align emergency pricing across cart/checkout/wishlist and restore `soldQty` on cancel; fix notification URL allowlist and role-aware targets; verify and, if needed, fix the `ownsParentGroup()` scope with a direct rules test; add one-scenario-per-test backend/emulator coverage.
+- **STEP 3 - shared buyer UI and formatting:** add reusable `PriceTag`, `QuantityStepper`, `StatusBadge`, `Timeline`, `Skeleton`, `ConfirmDialog`, `Toast` and a `formatDateTime` helper pinned to `Asia/Dhaka` with BDT money labels; wire buyer screens, localized status/category text, a11y labels, confirmations and per-row pending states; keep `MAUND_TO_KG` named and owner-confirmation wording intact.
+- **STEP 4 - cross-role completion:** repair farmer group status/failureReason display and transporter verification visibility, buyer delivery error/polling and chat entry accuracy, notification source parity; keep all writes behind backend routes and Zod.
+- **STEP 5 - privacy and hardening:** restrict transporter/review/emergency/group direct reads to the same allow-list contract as the REST API, add emulator rule tests, verify every query/index shape, and add explicit API 401 recovery.
+- **STEP 6 - dev-only walkthrough seed and regression coverage:** rename/add `npm run seed:dev-demo` with emulator + non-production guards and `[DEMO]`-prefixed sample names, create buyer walkthrough data, and add mobile service tests for each previously untested buyer action.
+- **STEP 7 - documentation and final verification:** update `README.md`, `RUN.md` ("Buyer app" section) and this tracker; run every required gate and produce the final report.
+
+Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B payments/transaction history, deferred Phase 11 steps 6-8 (price prediction, offline, voice), any payment button, fake payment, push implementation, `.env`, keys/secrets, user images, and any real-app demo data. Owner tasks still open: deploy rules/indexes to the real project, confirm `1 mon = 40 kg`, delivery-fee wording and "payment soon" wording, verify frontend/backend Firebase project match, service-account/clock validity, and required `users/{uid}` documents.
+
+### STEP 1 verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| Mobile tests | `npm run test:mobile` | PASS — 135 tests / 25 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 67 tests / 16 suites, 0 failures. |
+| i18n check | `npm run check:i18n` | PASS — 114 TSX files have no literal user-facing strings. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21/jdk-21.0.13.1+2 PATH=/tmp/opencode/jdk21/jdk-21.0.13.1+2/bin:$PATH npm run test:emulators` | PASS — 19 suites / 131 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+
+`git diff --check` is clean. Temurin JDK 21 was installed outside the repository at `/tmp/opencode/jdk21/jdk-21.0.13.1+2` because no Java was present on `PATH`; the first emulator attempt failed with `Error: Could not spawn \`java -version\`. Please make sure Java is installed and on your system PATH.` and was re-run successfully with the explicit JDK environment. No `.env` value, credential, key, secret or user image was opened, printed or committed. STEP 1 changed only `PROGRESS.md`; nothing was pushed.
+
