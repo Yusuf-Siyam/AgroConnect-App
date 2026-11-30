@@ -1402,3 +1402,31 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 
 `git diff --check` is clean. All six gates passed before commit 4 was created. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`. Nothing was pushed.
 
+## Buyer completeness - STEP 5 privacy and hardening
+
+- Firestore rules now deny all direct client reads and writes of `transporters/{id}`, `reviews/{id}`, `emergencyListings/{id}`, `groupPurchases/{id}` and `groupPurchases/{id}/participants/{buyerId}`. The backend REST serializers remain the only field allow-list; Admin SDK reads are unaffected. The now-unused `ownsParentGroup()` helper was removed.
+- Emulator coverage in `buyerContracts.emulator.test.ts` was extended from 7 to 12 one-scenario tests: transporter profile, review list, public emergency deal and group detail still work over REST while raw Firestore reads are denied; farmer, participant buyer and unrelated buyer are all denied raw participant reads with an explicit `permission-denied` code.
+- The mobile API client now reports HTTP 401 through a registered handler without swallowing the original error. `AuthProvider` handles it by setting a dedicated `session-expired` auth code, clearing the session once, and ignoring post-logout 401s. The login screen continues to render auth-context errors, so the message is localized without a new navigation path.
+- Added paired `en`/`bn` `error.sessionExpired`, added it to the auth error union and translation map, and added mobile tests for 401 detection, handler dispatch and key parity.
+- Index shapes were re-checked against every client query and the matching REST queries. No new client query was introduced and no `firestore.indexes.json` change is needed:
+  - chat support and participant queries + `updatedAt desc` → existing `chats` indexes
+  - notifications `userId` + `createdAt desc` → existing `notifications` index
+  - reviews `productId` + `createdAt desc` → existing `reviews` index
+  - emergency `productId` + `status`, `farmerId` + `createdAt desc`, and active public `status` + `createdAt desc` → existing `emergencyListings` indexes
+  - groups `creatorId` + `createdAt desc` → existing `groupPurchases` index
+  - marketplace and public farmer compound filters → existing `products` indexes
+  - single-field filters and `orderBy createdAt` use automatic single-field indexes.
+
+### STEP 5 verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| Mobile tests | `npm run test:mobile` | PASS — 158 tests / 29 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 67 tests / 16 suites, 0 failures. |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 143 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. The buyer contract suite is 12/12. |
+
+`git diff --check` is clean. All six gates passed before commit 5 was created. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`; the static shape check above found no missing index. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
+

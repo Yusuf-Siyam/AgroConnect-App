@@ -30,7 +30,7 @@ const firebaseConfig = {
   appId: '1:000000000000:web:emulator-buyer-contracts',
 };
 
-type Role = 'farmer' | 'buyer';
+type Role = 'farmer' | 'buyer' | 'transporter';
 type TestUser = { app: FirebaseApp; auth: Auth; firestore: Firestore; uid: string; token: string };
 
 let server: NetServer;
@@ -39,6 +39,7 @@ let admin: FirebaseAdminServices;
 let farmer: TestUser;
 let buyer: TestUser;
 let otherBuyer: TestUser;
+let transporter: TestUser;
 const clientApps: FirebaseApp[] = [];
 
 async function registerUser(label: string, role: Role): Promise<TestUser> {
@@ -76,6 +77,13 @@ function fetchAs(path: string, token?: string, init?: RequestInit): Promise<Resp
       ...init?.headers,
     },
   });
+}
+
+async function expectPermissionDenied(operation: () => Promise<unknown>): Promise<void> {
+  await assert.rejects(
+    operation,
+    (error: unknown) => (error as { code?: unknown }).code === 'permission-denied',
+  );
 }
 
 async function createProduct(user: TestUser, overrides: Partial<ProductPayload> = {}) {
@@ -134,6 +142,29 @@ async function placeOrder(user: TestUser, productId: string, quantity: number) {
   }>;
 }
 
+async function createJoinedGroup(): Promise<{ id: string }> {
+  const product = await createProduct(farmer, { price: 100, stock: 20 });
+  const groupRes = await fetchAs('/api/group-purchases', farmer.token, {
+    method: 'POST',
+    body: JSON.stringify({
+      productId: product.id,
+      targetQuantity: 10,
+      quantityPerParticipant: 5,
+      discountPercent: 10,
+      maxParticipants: 3,
+      deadlineInDays: 2,
+    }),
+  });
+  assert.equal(groupRes.status, 201, await groupRes.clone().text());
+  const group = await groupRes.json() as { id: string };
+  const join = await fetchAs(`/api/group-purchases/${group.id}/join`, buyer.token, {
+    method: 'POST',
+    body: JSON.stringify({ quantity: 5 }),
+  });
+  assert.equal(join.status, 201, await join.clone().text());
+  return group;
+}
+
 before(async () => {
   process.env.FIREBASE_PROJECT_ID = PROJECT_ID;
   process.env.FIREBASE_AUTH_EMULATOR_HOST = AUTH_HOST;
@@ -147,6 +178,7 @@ before(async () => {
   farmer = await registerUser('bc-farmer', 'farmer');
   buyer = await registerUser('bc-buyer', 'buyer');
   otherBuyer = await registerUser('bc-other-buyer', 'buyer');
+  transporter = await registerUser('bc-transporter', 'transporter');
 });
 
 after(async () => {
@@ -284,53 +316,109 @@ describe('Buyer contract emulator verification', () => {
     assert.equal(joined.group.myParticipant?.status, 'joined');
   });
 
-  it('allows the group farmer to read a participant document through Firestore rules', async () => {
-    const product = await createProduct(farmer, { price: 100, stock: 20 });
-    const groupRes = await fetchAs('/api/group-purchases', farmer.token, {
+  it('denies raw transporter reads while the profile endpoint returns the allow-list', async () => {
+    const create = await fetchAs('/api/delivery/transporter-profile', transporter.token, {
       method: 'POST',
       body: JSON.stringify({
-        productId: product.id,
-        targetQuantity: 10,
-        quantityPerParticipant: 5,
-        discountPercent: 10,
-        maxParticipants: 3,
-        deadlineInDays: 2,
+        name: 'Test Driver',
+        phone: '+8801700000001',
+        district: 'Dhaka',
+        vehicleType: 'van',
+        plateNumber: 'DH-11-1122',
+        capacityKg: 500,
       }),
     });
-    assert.equal(groupRes.status, 201, await groupRes.clone().text());
-    const group = await groupRes.json() as { id: string };
-    const join = await fetchAs(`/api/group-purchases/${group.id}/join`, buyer.token, {
-      method: 'POST',
-      body: JSON.stringify({ quantity: 5 }),
-    });
-    assert.equal(join.status, 201, await join.clone().text());
+    assert.equal(create.status, 201, await create.clone().text());
+    const created = await create.json() as { transporterId: string };
 
-    const participant = await getDoc(doc(farmer.firestore, 'groupPurchases', group.id, 'participants', buyer.uid));
-    assert.equal(participant.exists(), true);
+    await expectPermissionDenied(() => getDoc(doc(buyer.firestore, 'transporters', transporter.uid)));
+
+    const res = await fetchAs('/api/delivery/transporter-profile', transporter.token);
+    assert.equal(res.status, 200, await res.clone().text());
+    const profile = await res.json() as {
+      transporterId: string;
+      phone: string;
+      plateNumber: string;
+    };
+    assert.equal(created.transporterId, transporter.uid);
+    assert.equal(profile.transporterId, transporter.uid);
+    assert.equal(profile.phone, '+8801700000001');
+    assert.equal(profile.plateNumber, 'DH-11-1122');
   });
 
-  it('denies an unrelated buyer the participant document through Firestore rules', async () => {
-    const product = await createProduct(farmer, { price: 100, stock: 20 });
-    const groupRes = await fetchAs('/api/group-purchases', farmer.token, {
-      method: 'POST',
-      body: JSON.stringify({
-        productId: product.id,
-        targetQuantity: 10,
-        quantityPerParticipant: 5,
-        discountPercent: 10,
-        maxParticipants: 3,
-        deadlineInDays: 2,
-      }),
+  it('denies raw review reads while the review list returns public fields', async () => {
+    const product = await createProduct(farmer, { price: 100 });
+    const reviewId = `${buyer.uid}_${product.id}`;
+    const now = new Date().toISOString();
+    await admin.firestore.collection('reviews').doc(reviewId).set({
+      id: reviewId,
+      productId: product.id,
+      buyerId: buyer.uid,
+      sellerId: farmer.uid,
+      rating: 5,
+      text: 'Fresh produce',
+      internalNote: 'must not leak',
+      createdAt: now,
+      updatedAt: now,
     });
-    assert.equal(groupRes.status, 201, await groupRes.clone().text());
-    const group = await groupRes.json() as { id: string };
-    const join = await fetchAs(`/api/group-purchases/${group.id}/join`, buyer.token, {
-      method: 'POST',
-      body: JSON.stringify({ quantity: 5 }),
-    });
-    assert.equal(join.status, 201, await join.clone().text());
 
-    await assert.rejects(() =>
+    await expectPermissionDenied(() => getDoc(doc(otherBuyer.firestore, 'reviews', reviewId)));
+
+    const res = await fetchAs(`/api/reviews?productId=${product.id}`, buyer.token);
+    assert.equal(res.status, 200, await res.clone().text());
+    const body = await res.json() as {
+      items: Array<Record<string, unknown> & { id: string; buyerId: string; rating: number }>;
+    };
+    const item = body.items.find((entry) => entry.id === reviewId);
+    assert.equal(item?.buyerId, buyer.uid);
+    assert.equal(item?.rating, 5);
+    assert.equal('internalNote' in (item ?? {}), false);
+  });
+
+  it('denies raw emergency listing reads while public deals return the projection', async () => {
+    const product = await createProduct(farmer, { price: 100, stock: 20 });
+    const listing = await createEmergency(product.id, 10, 25);
+
+    await expectPermissionDenied(() => getDoc(doc(buyer.firestore, 'emergencyListings', listing.id)));
+
+    const res = await fetchAs('/api/emergency-listings/public', buyer.token);
+    assert.equal(res.status, 200, await res.clone().text());
+    const body = await res.json() as {
+      items: Array<{ id: string; discountedPrice: number }>;
+    };
+    const item = body.items.find((entry) => entry.id === listing.id);
+    assert.equal(item?.discountedPrice, 75);
+  });
+
+  it('denies raw group reads while the group endpoint returns the allow-list', async () => {
+    const group = await createJoinedGroup();
+
+    await expectPermissionDenied(() => getDoc(doc(buyer.firestore, 'groupPurchases', group.id)));
+
+    const res = await fetchAs(`/api/group-purchases/${group.id}`, buyer.token);
+    assert.equal(res.status, 200, await res.clone().text());
+    const detail = await res.json() as { id: string; status: string };
+    assert.equal(detail.id, group.id);
+    assert.equal(detail.status, 'open');
+  });
+
+  it('denies the group farmer direct participant reads', async () => {
+    const group = await createJoinedGroup();
+    await expectPermissionDenied(() =>
+      getDoc(doc(farmer.firestore, 'groupPurchases', group.id, 'participants', buyer.uid)),
+    );
+  });
+
+  it('denies the participant buyer direct participant reads', async () => {
+    const group = await createJoinedGroup();
+    await expectPermissionDenied(() =>
+      getDoc(doc(buyer.firestore, 'groupPurchases', group.id, 'participants', buyer.uid)),
+    );
+  });
+
+  it('denies an unrelated buyer direct participant reads', async () => {
+    const group = await createJoinedGroup();
+    await expectPermissionDenied(() =>
       getDoc(doc(otherBuyer.firestore, 'groupPurchases', group.id, 'participants', buyer.uid)),
     );
   });

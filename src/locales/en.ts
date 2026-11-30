@@ -376,6 +376,7 @@ export const en = {
   'error.batchInvalidDate': 'Check the production and expiry dates.',
   'error.forbidden': 'You do not have permission for this action.',
   'error.unauthorized': 'Please sign in again.',
+  'error.sessionExpired': 'Your session has expired. Please sign in again.',
   'error.invalidStock': 'Stock cannot be negative.',
   'error.insufficientStock': 'Not enough stock to accept this order.',
   'error.productUnavailable': 'An ordered product is no longer available.',

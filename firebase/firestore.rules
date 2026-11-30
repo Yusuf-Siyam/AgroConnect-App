@@ -35,14 +35,6 @@ service cloud.firestore {
       return signedIn() && get(/databases/$(database)/documents/products/$(productId)).data.sellerId == request.auth.uid;
     }
 
-    // The parent id must be passed in: wildcard names are not in scope inside
-    // helper functions declared outside the matching rule block.
-    function ownsParentGroup(parentGroupId, field) {
-      return signedIn()
-        && get(/databases/$(database)/documents/groupPurchases/$(parentGroupId)).data.get(field, null)
-          == request.auth.uid;
-    }
-
     function canReadOrder(order) {
       return isAdmin() || (signedIn() && (
         request.auth.uid == order.get('buyerId', null) ||
@@ -118,10 +110,10 @@ service cloud.firestore {
     }
 
     // ---------- Transporters ----------
-    // All writes go through the Express backend (Admin SDK bypasses these rules).
+    // Profiles contain phone/plate/verification data. The backend returns only
+    // the allow-listed shape to the profile owner; raw documents are client-denied.
     match /transporters/{transporterId} {
-      allow read: if true;
-      allow write: if false;
+      allow read, write: if false;
     }
 
     // ---------- Logistics, payments and notifications (backend-owned) ----------
@@ -180,10 +172,10 @@ service cloud.firestore {
     }
 
     // ---------- Reviews ----------
-    // Reviews and the public reputation derived from them are backend-only.
+    // Raw reviews include buyer identity and free text. Only the backend review
+    // list and reputation endpoints expose the public allow-listed fields.
     match /reviews/{reviewId} {
-      allow read: if true;
-      allow write: if false;
+      allow read, write: if false;
     }
 
     match /farmerReputation/{farmerId} {
@@ -226,9 +218,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Emergency pricing and stock counters are backend-calculated. Buyers and
+    // farmers must use the REST projections instead of raw listing documents.
     match /emergencyListings/{listingId} {
-      allow read: if signedIn() || isAdmin();
-      allow write: if false;
+      allow read, write: if false;
     }
 
     match /priceHistory/{priceId} {
@@ -236,15 +229,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Group purchases are backend-only. Reads allow authenticated users to see
-    // public group state; participants subcollection is also backend-only.
+    // Group purchases and participation are backend-only. The REST endpoints
+    // return the allow-listed group and participant fields to each role.
     match /groupPurchases/{groupPurchaseId} {
-      allow read: if signedIn() || isAdmin();
-      allow write: if false;
+      allow read, write: if false;
 
       match /participants/{buyerId} {
-        allow read: if isAdmin() || ownsField('buyerId') || ownsParentGroup(groupPurchaseId, 'farmerId');
-        allow write: if false;
+        allow read, write: if false;
       }
     }
 

@@ -7,6 +7,7 @@ export const AUTH_ERROR_CODES = [
   'network',
   'config-missing',
   'permission-denied',
+  'session-expired',
   'unknown',
 ] as const;
 

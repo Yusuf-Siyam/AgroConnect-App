@@ -22,7 +22,12 @@ import {
 } from '@/features/authentication/authService';
 import { parseRole, parseUserProfile } from '@/features/authentication/profile';
 import type { ForgotPasswordValues, LoginValues, RegisterValues } from '@/features/authentication/schemas';
-import { patchMyProfile, setAuthTokenProvider, type ProfileUpdate } from '@/services/api';
+import {
+  patchMyProfile,
+  setAuthTokenProvider,
+  setUnauthorizedHandler,
+  type ProfileUpdate,
+} from '@/services/api';
 import { getFirebase } from '@/services/firebase';
 import type { Locale } from '@/types/locale';
 import type { Role, UserProfile } from '@/types/user';
@@ -90,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileLoading, setProfileLoading] = useState(env.isFirebaseConfigured);
   const userRef = useRef<User | null>(null);
   const authActionInProgressRef = useRef(false);
+  const unauthorizedHandlingRef = useRef(false);
 
   const loadProfile = useCallback(async (user: User): Promise<UserProfile> => {
     const { firestore } = getFirebase();
@@ -228,6 +234,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileLoading(false);
     setStatus('unauthenticated');
   }, []);
+
+  const handleUnauthorized = useCallback(() => {
+    // A 401 after an intentional logout is not a session expiry. Ignore it and
+    // collapse simultaneous 401 responses into one clean sign-out.
+    if (!userRef.current || unauthorizedHandlingRef.current) return;
+    unauthorizedHandlingRef.current = true;
+    setErrorCode('session-expired');
+    void failAuthentication().finally(() => {
+      unauthorizedHandlingRef.current = false;
+    });
+  }, [failAuthentication]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(handleUnauthorized);
+    return () => setUnauthorizedHandler(null);
+  }, [handleUnauthorized]);
 
   useEffect(() => {
     if (!env.isFirebaseConfigured) return;

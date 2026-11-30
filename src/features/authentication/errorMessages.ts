@@ -10,6 +10,7 @@ const authErrorKeys: Record<AuthErrorCode, TranslationKey> = {
   network: 'error.network',
   'config-missing': 'auth.configMissingMessage',
   'permission-denied': 'error.permissionDenied',
+  'session-expired': 'error.sessionExpired',
   unknown: 'error.generic',
 };
 

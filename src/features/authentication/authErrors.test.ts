@@ -38,6 +38,13 @@ describe('auth error mapping', () => {
     assert.equal(authErrorKey('permission-denied'), 'error.permissionDenied');
   });
 
+  it('keeps API session expiry separate from permission denial', () => {
+    assert.equal(authErrorKey('session-expired'), 'error.sessionExpired');
+    assert.ok(en['error.sessionExpired']);
+    assert.ok(bn['error.sessionExpired']);
+    assert.notEqual(authErrorKey('session-expired'), authErrorKey('permission-denied'));
+  });
+
   it('maps weak passwords without inventing a fake success', () => {
     assert.equal(toAuthErrorCode({ code: 'auth/weak-password' }), 'weak-password');
     assert.equal(authErrorKey('weak-password'), 'error.weakPassword');

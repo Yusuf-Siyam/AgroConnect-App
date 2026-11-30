@@ -378,6 +378,7 @@ export const bn: Record<TranslationKey, string> = {
   'error.batchInvalidDate': 'উৎপাদন ও মেয়াদ শেষের তারিখ পরীক্ষা করুন।',
   'error.forbidden': 'এই কাজের অনুমতি আপনার নেই।',
   'error.unauthorized': 'আবার সাইন ইন করুন।',
+  'error.sessionExpired': 'আপনার সেশনের মেয়াদ শেষ হয়েছে। আবার সাইন ইন করুন।',
   'error.invalidStock': 'স্টক ঋণাত্মক হতে পারে না।',
   'error.insufficientStock': 'এই অর্ডার গ্রহণের জন্য পর্যাপ্ত স্টক নেই।',
   'error.productUnavailable': 'অর্ডারকৃত একটি পণ্য আর উপলব্ধ নেই।',

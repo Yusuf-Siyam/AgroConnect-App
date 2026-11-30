@@ -4,11 +4,26 @@ import { env } from '@/config/env';
 import type { UserProfile } from '@/types/user';
 
 type TokenProvider = () => Promise<string | null>;
+type UnauthorizedHandler = () => void;
 
 let tokenProvider: TokenProvider = async () => null;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
 
 export function setAuthTokenProvider(provider: TokenProvider): void {
   tokenProvider = provider;
+}
+
+/** The provider owns session cleanup; the API client only reports the 401. */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler;
+}
+
+export function isUnauthorizedError(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 401;
+}
+
+export function notifyUnauthorized(error: unknown): void {
+  if (isUnauthorizedError(error)) unauthorizedHandler?.();
 }
 
 export const api = createApiClient({
@@ -38,6 +53,14 @@ api.interceptors.request.use(async (config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    notifyUnauthorized(error);
+    return Promise.reject(error);
+  },
+);
 
 export type ApiError = {
   code: string;
