@@ -8,6 +8,7 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { TextField } from '@/components/common/TextField';
 import { Screen } from '@/components/common/Screen';
 import {
@@ -21,6 +22,7 @@ import { farmerApiErrorKey } from '@/features/farmer/errorMessages';
 import { listProducts } from '@/features/farmer/productService';
 import type { Product } from '@/features/farmer/types';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { formatDateTime } from '@/utils/units';
 
 const PAGE_SIZE = 20;
 
@@ -155,10 +157,15 @@ export default function FarmerGroupsScreen() {
         <StateView state="empty" title={t('farmer.groups.empty')} />
       ) : null}
       {groups.map((item) => (
-        <Card key={item.id} className="mb-3">
-          <AppText className="font-semibold">{item.status}</AppText>
+        <Card key={item.id} className="mb-3 gap-1">
+          <StatusBadge status={item.status} kind="group" />
+          {item.failureReason ? (
+            <AppText variant="error">
+              {t(`buyer.groups.failure.${item.failureReason}` as TranslationKey)}
+            </AppText>
+          ) : null}
           <AppText className="text-xs text-gray-600 mt-1">{t('buyer.groups.progress', { committed: item.committedQuantity, target: item.targetQuantity, unit: item.unit })}</AppText>
-          <AppText className="text-xs text-gray-500 mt-1">{t('buyer.groups.deadline', { date: new Date(item.deadline).toLocaleDateString(locale === 'bn' ? 'bn-BD' : 'en-GB') })}</AppText>
+          <AppText className="text-xs text-gray-500 mt-1">{t('buyer.groups.deadline', { date: formatDateTime(item.deadline, locale, { dateOnly: true }) })}</AppText>
           {item.status === 'open' ? (
             <Button
               variant="outline"

@@ -9,6 +9,7 @@ import {
 } from './chatService';
 
 export const NOTIFICATION_PAGE_SIZE = 10;
+export const NOTIFICATION_POLL_MS = 30_000;
 
 /** Owner-only REST list/count/read mutations; notifications are never written from mobile. */
 export function useNotificationCenter(uid: string) {
@@ -24,6 +25,7 @@ export function useNotificationCenter(uid: string) {
     queryKey: ['notifications', uid, 'unread-count'],
     queryFn: getUnreadNotificationCount,
     enabled: Boolean(uid),
+    refetchInterval: (query) => (query.state.status === 'error' ? false : NOTIFICATION_POLL_MS),
   });
 
   async function refresh(): Promise<void> {

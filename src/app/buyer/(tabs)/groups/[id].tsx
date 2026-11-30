@@ -119,8 +119,10 @@ export default function BuyerGroupDetailScreen() {
             })}
           </AppText>
         ) : null}
-        {group.status === 'failed' && group.failureReason === 'stock_unavailable' ? (
-          <AppText className="text-xs text-red-600 mt-2">{t('buyer.groups.failureStockUnavailable')}</AppText>
+        {group.failureReason ? (
+          <AppText variant="error" className="mt-2">
+            {t(`buyer.groups.failure.${group.failureReason}` as TranslationKey)}
+          </AppText>
         ) : null}
       </Card>
       {group.status === 'open' && !group.myParticipant ? (

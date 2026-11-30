@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
 import { ORDER_STATUSES } from '@/features/orders/types';
+import { VERIFICATION_STATUSES } from '@/features/transporter/types';
 import { useTranslation, type TranslationKey } from '@/i18n';
 
 const GROUP_STATUSES = ['open', 'successful', 'failed', 'cancelled'] as const;
@@ -13,7 +14,7 @@ export function StatusBadge({
   kind = 'order',
 }: {
   status: string;
-  kind?: 'order' | 'group' | 'product';
+  kind?: 'order' | 'group' | 'product' | 'verification';
 }) {
   const { t } = useTranslation();
   const allowed =
@@ -21,8 +22,12 @@ export function StatusBadge({
       ? (ORDER_STATUSES as readonly string[])
       : kind === 'group'
         ? GROUP_STATUSES
-        : PRODUCT_STATUSES;
-  const key = (`${kind}.status.${status}` as TranslationKey);
+        : kind === 'product'
+          ? PRODUCT_STATUSES
+          : VERIFICATION_STATUSES;
+  const key = (
+    kind === 'verification' ? `transporter.verification.${status}` : `${kind}.status.${status}`
+  ) as TranslationKey;
   const label = allowed.includes(status) ? t(key) : t('common.notAvailable');
   const tone =
     status === 'cancelled' || status === 'rejected' || status === 'failed'

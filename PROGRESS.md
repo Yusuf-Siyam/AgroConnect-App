@@ -1377,3 +1377,28 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 
 `git diff --check` is clean. A transient `google-gax/fallback` resolution failure and a lost temporary JDK interrupted earlier emulator attempts; the JDK was reinstalled and the complete gate was re-run from scratch. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
 
+## Buyer completeness - STEP 4 cross-role completion
+
+- Farmer group lists now deserialize and display the backend's `failureReason` with a localized message, and use the shared localized `StatusBadge` plus Dhaka date formatting instead of raw enum/device-locale text.
+- Buyer group detail reads any stored failure reason through the same paired `en`/`bn` key instead of a status-specific conditional.
+- Transporter dashboards, profiles and jobs now show a localized verification badge and explicit pending/rejected notices when verification is absent or refused; verification remains backend/admin-only.
+- Buyer delivery detail uses one shared `useBuyerDelivery()` query with 15-second foreground polling, a skeleton while loading, an error state with retry, and a stable query key shared with the order detail.
+- The buyer's transporter chat button is gated by an assigned `transporterId` and an eligible order status, matching the backend `buyer_transporter` authorization instead of showing the entry from order status alone.
+- Realtime notifications now use a shared parser that mirrors the backend REST serializer's chat/listing/group/order allow-lists and safely converts Firestore timestamps; notification text registry parity is enforced by a test against the backend template module.
+- The dashboard unread badge now uses the same REST unread-count query as Notification Center, with 30-second foreground polling, and notification dates use the shared Dhaka formatter.
+- Farmer and transporter money/date strings now use the shared BDT and `Asia/Dhaka` helpers instead of raw numbers and device locale. Added paired locale keys for delivery load failure and transporter verification notices.
+- Added one-scenario mobile tests for chat assignment gating and realtime notification parser parity. No writes were added outside existing backend routes; no payment, fake payment, key, secret, `.env` value or user image was introduced.
+
+### STEP 4 verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| Mobile tests | `npm run test:mobile` | PASS — 154 tests / 28 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 67 tests / 16 suites, 0 failures. |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 138 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+
+`git diff --check` is clean. All six gates passed before commit 4 was created. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`. Nothing was pushed.
+

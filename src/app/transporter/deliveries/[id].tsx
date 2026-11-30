@@ -8,6 +8,7 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { TextField } from '@/components/common/TextField';
 import { TransporterPage } from '@/components/transporter/TransporterPage';
 import {
@@ -19,8 +20,8 @@ import {
 import { transporterApiErrorKey, validationKey } from '@/features/transporter/errorMessages';
 import { deliveryCodeSchema } from '@/features/transporter/schemas';
 import { useForegroundLocation } from '@/features/transporter/useForegroundLocation';
-import { useTranslation, type TranslationKey } from '@/i18n';
-import { formatNumber } from '@/utils/units';
+import { useTranslation } from '@/i18n';
+import { formatMoney, formatNumber } from '@/utils/units';
 
 export default function TransporterJobDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -90,9 +91,7 @@ export default function TransporterJobDetailScreen() {
       <Card className="gap-2">
         <View className="flex-row items-center justify-between gap-2">
           <AppText variant="label">{t('common.status')}</AppText>
-          <AppText className="font-semibold">
-            {t(`order.status.${data.orderStatus}` as TranslationKey)}
-          </AppText>
+          <StatusBadge status={data.orderStatus} />
         </View>
         <AppText variant="caption">
           {t('transporter.job.pickup')}: {data.pickup.addressLine ?? data.pickup.district ?? t('common.notAvailable')}
@@ -109,8 +108,8 @@ export default function TransporterJobDetailScreen() {
           {data.distanceKm === null ? t('common.notAvailable') : `${formatNumber(data.distanceKm, locale)} km`}
         </AppText>
         <AppText>
-          {t('transporter.job.fee')}: {formatNumber(data.deliveryFee, locale)} BDT ·{' '}
-          {t('transporter.job.net')}: {formatNumber(data.netAmount, locale)} BDT
+          {t('transporter.job.fee')}: {formatMoney(data.deliveryFee, locale, t('common.currency'))} ·{' '}
+          {t('transporter.job.net')}: {formatMoney(data.netAmount, locale, t('common.currency'))}
         </AppText>
       </Card>
 

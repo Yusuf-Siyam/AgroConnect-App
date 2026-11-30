@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 
 import { getFirebase } from '@/services/firebase';
 
+import { parseNotificationRecord, toIsoString as toIso } from './notificationParser';
 import type { Role } from '../../types/user';
 import type { Chat, ChatMessage, NotificationRecord, ParticipantInfo } from './types';
 
@@ -22,15 +23,6 @@ const EMPTY_CHATS: LiveState<Chat> = { items: [], loading: false, error: false }
 const EMPTY_MESSAGES: LiveState<ChatMessage> = { items: [], loading: false, error: false };
 const EMPTY_NOTIFICATIONS: LiveState<NotificationRecord> = { items: [], loading: false, error: false };
 const EMPTY_CHAT = { chat: null, loading: false, error: false };
-
-function toIso(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (value instanceof Date) return value.toISOString();
-  if (value && typeof value === 'object' && 'toDate' in value) {
-    return (value as { toDate: () => Date }).toDate().toISOString();
-  }
-  return new Date().toISOString();
-}
 
 function toStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.map((entry) => String(entry)) : [];
@@ -78,23 +70,7 @@ function parseMessage(snapshot: SnapshotLike): ChatMessage {
 }
 
 function parseNotification(snapshot: SnapshotLike): NotificationRecord {
-  const data = snapshot.data() ?? {};
-  return {
-    id: snapshot.id,
-    userId: String(data.userId),
-    type: data.type,
-    params: {
-      chatId: String(data.params?.chatId ?? ''),
-      senderName: String(data.params?.senderName ?? ''),
-    },
-    target: {
-      chatId: String(data.target?.chatId ?? ''),
-      url: String(data.target?.url ?? ''),
-    },
-    readAt: data.readAt ? toIso(data.readAt) : null,
-    createdAt: toIso(data.createdAt),
-    updatedAt: toIso(data.updatedAt),
-  };
+  return parseNotificationRecord(snapshot.id, (snapshot.data() ?? {}) as Record<string, unknown>);
 }
 
 /** Deferred so a missing Firebase config becomes an error state, not a render throw. */

@@ -7,16 +7,18 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { FarmerPage } from '@/components/farmer/FarmerPage';
 import { farmerApiErrorKey } from '@/features/farmer/errorMessages';
 import { listFarmerOrders } from '@/features/farmer/orderService';
 import { ORDER_STATUSES, type OrderStatus } from '@/features/farmer/types';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { formatDateTime, formatMoney } from '@/utils/units';
 
 type StatusFilter = 'all' | OrderStatus;
 
 export default function FarmerOrdersScreen() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [status, setStatus] = useState<StatusFilter>('all');
 
   const orders = useInfiniteQuery({
@@ -62,12 +64,12 @@ export default function FarmerOrdersScreen() {
         <Card key={order.id} className="gap-2">
           <View className="flex-row items-center justify-between gap-3">
             <AppText className="font-semibold">#{order.id.slice(0, 8)}</AppText>
-            <AppText variant="caption">{t(`order.status.${order.status}` as TranslationKey)}</AppText>
+            <StatusBadge status={order.status} />
           </View>
-          <AppText variant="caption">{new Date(order.createdAt).toLocaleString()}</AppText>
+          <AppText variant="caption">{formatDateTime(order.createdAt, locale)}</AppText>
           <AppText>
             {t('farmer.orders.itemCount', { count: order.items.length })} · {t('common.price')}{' '}
-            {order.totalAmount}
+            {formatMoney(order.totalAmount, locale, t('common.currency'))}
           </AppText>
           <Button
             label={t('common.details')}

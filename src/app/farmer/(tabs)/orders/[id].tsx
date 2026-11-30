@@ -8,11 +8,13 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { TextField } from '@/components/common/TextField';
 import { FarmerPage } from '@/components/farmer/FarmerPage';
 import { farmerApiErrorKey } from '@/features/farmer/errorMessages';
 import { acceptFarmerOrder, getFarmerOrder, rejectFarmerOrder } from '@/features/farmer/orderService';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { formatDateTime, formatMoney } from '@/utils/units';
 
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -72,11 +74,11 @@ export default function OrderDetailScreen() {
       <Card className="gap-2">
         <View className="flex-row items-center justify-between gap-3">
           <AppText>{t('common.status')}</AppText>
-          <AppText className="font-semibold">{t(`order.status.${data.status}` as TranslationKey)}</AppText>
+          <StatusBadge status={data.status} />
         </View>
-        <AppText variant="caption">{new Date(data.createdAt).toLocaleString()}</AppText>
+        <AppText variant="caption">{formatDateTime(data.createdAt, locale)}</AppText>
         <AppText>
-          {t('common.price')}: {data.totalAmount}
+          {t('common.price')}: {formatMoney(data.totalAmount, locale, t('common.currency'))}
         </AppText>
       </Card>
 
@@ -87,7 +89,8 @@ export default function OrderDetailScreen() {
             {locale === 'bn' ? item.name.bn ?? item.name.en ?? '' : item.name.en ?? item.name.bn ?? ''}
           </AppText>
           <AppText variant="caption">
-            {item.quantity} × {item.unitPrice} {t(`unit.${item.unit}` as TranslationKey)}
+            {item.quantity} × {formatMoney(item.unitPrice, locale, t('common.currency'))}{' '}
+            {t(`unit.${item.unit}` as TranslationKey)}
           </AppText>
         </Card>
       ))}

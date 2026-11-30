@@ -16,6 +16,7 @@ const groupSchema = z.object({
   status: z.enum(['open', 'successful', 'failed', 'cancelled']),
   participantCount: z.number(),
   committedQuantity: z.number(),
+  failureReason: z.enum(['stock_unavailable']).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

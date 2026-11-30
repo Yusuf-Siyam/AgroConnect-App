@@ -4,7 +4,7 @@ import { TouchableOpacity, View } from 'react-native';
 import { AppText } from '@/components/common/AppText';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { RoleBadge } from '@/components/common/RoleBadge';
-import { useNotifications } from '@/features/chat/useChat';
+import { useNotificationCenter } from '@/features/chat/useNotificationCenter';
 import { useTranslation } from '@/i18n';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -17,8 +17,8 @@ export function DashboardHeader() {
   const { t } = useTranslation();
   const { profile } = useAuth();
   const router = useRouter();
-  const notifications = useNotifications(profile?.uid ?? '');
-  const unreadCount = notifications.items.filter((item) => !item.readAt).length;
+  const center = useNotificationCenter(profile?.uid ?? '');
+  const unreadCount = center.unread.data?.count ?? 0;
 
   if (!profile) return null;
 

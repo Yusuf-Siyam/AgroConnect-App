@@ -7,6 +7,7 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { TextField } from '@/components/common/TextField';
 import { TransporterPage } from '@/components/transporter/TransporterPage';
 import {
@@ -24,7 +25,7 @@ import {
 } from '@/features/transporter/schemas';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTranslation, type TranslationKey } from '@/i18n';
-import { formatNumber } from '@/utils/units';
+import { formatDateTime, formatMoney } from '@/utils/units';
 
 export default function TransporterProfileScreen() {
   const { t, locale } = useTranslation();
@@ -90,12 +91,13 @@ export default function TransporterProfileScreen() {
       {!profile.isPending && !profile.isError ? (
         <Card className="gap-4">
           <AppText variant="label">{t('transporter.profile.vehicleTitle')}</AppText>
-          <AppText variant="caption">
-            {t('transporter.profile.verificationLabel')}:{' '}
-            {t(
-              `transporter.verification.${profile.data?.verificationStatus ?? 'pending'}` as TranslationKey,
-            )}
-          </AppText>
+          <View className="gap-1">
+            <AppText variant="caption">{t('transporter.profile.verificationLabel')}</AppText>
+            <StatusBadge
+              status={profile.data?.verificationStatus ?? 'pending'}
+              kind="verification"
+            />
+          </View>
           {fields.map((field) => (
             <Controller
               key={field.name}
@@ -143,13 +145,18 @@ export default function TransporterProfileScreen() {
         {earnings.data?.items.map((entry) => (
           <View key={entry.id} className="gap-1 border-b border-line pb-2">
             <AppText className="font-semibold">
-              {t('transporter.earnings.net')}: {formatNumber(entry.netAmount, locale)} BDT
+              {t('transporter.earnings.net')}:{' '}
+              {formatMoney(entry.netAmount, locale, t('common.currency'))}
             </AppText>
             <AppText variant="caption">
-              {t('transporter.earnings.fee')}: {formatNumber(entry.deliveryFee, locale)} ·{' '}
-              {t('transporter.earnings.commission')}: {formatNumber(entry.commission, locale)}
+              {t('transporter.earnings.fee')}:{' '}
+              {formatMoney(entry.deliveryFee, locale, t('common.currency'))} ·{' '}
+              {t('transporter.earnings.commission')}:{' '}
+              {formatMoney(entry.commission, locale, t('common.currency'))}
             </AppText>
-            <AppText variant="caption">{new Date(entry.createdAt).toLocaleDateString()}</AppText>
+            <AppText variant="caption">
+              {formatDateTime(entry.createdAt, locale, { dateOnly: true }) || t('common.notAvailable')}
+            </AppText>
           </View>
         ))}
       </Card>

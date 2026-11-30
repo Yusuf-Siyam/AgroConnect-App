@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { NOTIFICATION_TEMPLATES as BACKEND_TEMPLATES } from '../../../backend/src/services/notificationTemplates';
 import {
   CHAT_NOTIFICATION_TEMPLATES,
   NOTIFICATION_TEMPLATES,
@@ -19,6 +20,10 @@ describe('mobile notification text mirror', () => {
     const bangla = renderChatNotification('bn', 'chat_message', 'Farmer Rahim');
     assert.ok(bangla.body.includes('Farmer Rahim'));
     assert.ok(/[\u0980-\u09FF]/.test(bangla.title));
+  });
+
+  it('matches the backend notification registry exactly', () => {
+    assert.deepEqual(NOTIFICATION_TEMPLATES, BACKEND_TEMPLATES);
   });
 
   it('keeps the chat preview mirror to the three chat types', () => {

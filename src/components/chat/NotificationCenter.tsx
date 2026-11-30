@@ -14,6 +14,7 @@ import type { NotificationRecord } from '@/features/chat/types';
 import { NOTIFICATION_PAGE_SIZE, useNotificationCenter } from '@/features/chat/useNotificationCenter';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useAuth } from '@/providers/AuthProvider';
+import { formatDateTime } from '@/utils/units';
 
 /** Full owner-only notification center: paginated list, read state and role-aware routes. */
 export function NotificationCenter() {
@@ -100,7 +101,7 @@ export function NotificationCenter() {
                     <AppText className="font-semibold">{text.title}</AppText>
                     <AppText variant="caption">{text.body}</AppText>
                     <AppText variant="caption">
-                      {new Date(notification.createdAt).toLocaleString()}
+                      {formatDateTime(notification.createdAt, locale) || t('common.notAvailable')}
                     </AppText>
                   </View>
                   {notification.readAt ? null : (

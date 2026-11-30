@@ -15,8 +15,10 @@ import { StateView } from '@/components/common/StateView';
 import { TextField } from '@/components/common/TextField';
 import { Timeline } from '@/components/common/Timeline';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { canStartTransporterChat } from '@/features/buyer/deliveryAccess';
 import { cancelBuyerOrder, getBuyerOrder } from '@/features/buyer/orderService';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
+import { useBuyerDelivery } from '@/features/buyer/useBuyerDelivery';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { formatDateTime, formatMoney } from '@/utils/units';
 
@@ -33,6 +35,7 @@ export default function BuyerOrderDetailScreen() {
     queryFn: () => getBuyerOrder(id),
     enabled: Boolean(id),
   });
+  const delivery = useBuyerDelivery(id);
 
   const invalidate = async () => {
     await Promise.all([
@@ -102,7 +105,7 @@ export default function BuyerOrderDetailScreen() {
 
       <BuyerDeliveryCard orderId={data.id} items={data.items} />
 
-      {['paid', 'shipment_accepted', 'collected', 'shipped', 'delivered'].includes(data.status) ? (
+      {canStartTransporterChat(data.status, delivery.data?.transporterId) ? (
         <StartChatButton input={{ type: 'buyer_transporter', orderId: data.id }} labelKey="chat.startTransporter" />
       ) : null}
 

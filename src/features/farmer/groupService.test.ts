@@ -70,6 +70,13 @@ describe('group service response contracts', () => {
     assert.equal(result.items[0].id, 'group-1');
   });
 
+  it('farmer list preserves the stored failure reason for a failed group', async () => {
+    stubGet(list([group({ status: 'failed', failureReason: 'stock_unavailable' })]));
+
+    const result = await listMyGroupPurchases();
+    assert.equal(result.items[0].failureReason, 'stock_unavailable');
+  });
+
   it('buyer list unwraps the response and sends status with pagination', async () => {
     stubGet(list(), (url, config) => {
       assert.equal(url, '/api/group-purchases');

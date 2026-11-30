@@ -6,6 +6,7 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { TransporterPage } from '@/components/transporter/TransporterPage';
 import { transporterApiErrorKey } from '@/features/transporter/errorMessages';
 import {
@@ -14,8 +15,8 @@ import {
   listAvailableJobs,
   listMyDeliveries,
 } from '@/features/transporter/deliveryService';
-import { useTranslation, type TranslationKey } from '@/i18n';
-import { formatNumber } from '@/utils/units';
+import { useTranslation } from '@/i18n';
+import { formatMoney } from '@/utils/units';
 
 export default function TransporterDashboardScreen() {
   const { t, locale } = useTranslation();
@@ -69,9 +70,10 @@ export default function TransporterDashboardScreen() {
     >
       <Card className="gap-2">
         <AppText variant="label">{t('transporter.profile.verificationLabel')}</AppText>
-        <AppText className="font-semibold">
-          {t(`transporter.verification.${transporter?.verificationStatus ?? 'pending'}` as TranslationKey)}
-        </AppText>
+        <StatusBadge
+          status={transporter?.verificationStatus ?? 'pending'}
+          kind="verification"
+        />
         {!transporter?.isVerified ? (
           <AppText variant="caption">{t('transporter.profile.verificationHint')}</AppText>
         ) : null}
@@ -93,7 +95,9 @@ export default function TransporterDashboardScreen() {
         </Card>
         <Card className="min-w-[45%] flex-1 gap-1">
           <AppText variant="caption">{t('transporter.dashboard.netEarnings')}</AppText>
-          <AppText variant="title">{formatNumber(earnings.data?.totalNetAmount ?? 0, locale)}</AppText>
+          <AppText variant="title">
+            {formatMoney(earnings.data?.totalNetAmount ?? 0, locale, t('common.currency'))}
+          </AppText>
         </Card>
       </View>
 

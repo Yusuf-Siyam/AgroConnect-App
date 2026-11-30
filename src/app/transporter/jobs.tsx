@@ -6,6 +6,7 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { TransporterPage } from '@/components/transporter/TransporterPage';
 import {
   acceptDeliveryJob,
@@ -16,7 +17,7 @@ import {
 import { transporterApiErrorKey } from '@/features/transporter/errorMessages';
 import type { DeliveryJob } from '@/features/transporter/types';
 import { useTranslation } from '@/i18n';
-import { formatNumber } from '@/utils/units';
+import { formatMoney, formatNumber } from '@/utils/units';
 
 export default function TransporterJobsScreen() {
   const { t, locale } = useTranslation();
@@ -66,7 +67,20 @@ export default function TransporterJobsScreen() {
         />
       ) : null}
       {profile.data && !profile.data.isVerified ? (
-        <StateView state="empty" message={t('transporter.error.notVerified')} />
+        <Card className="gap-2">
+          <AppText variant="label">{t('transporter.profile.verificationLabel')}</AppText>
+          <StatusBadge status={profile.data.verificationStatus} kind="verification" />
+          <AppText variant="caption">
+            {t(
+              profile.data.verificationStatus === 'rejected'
+                ? 'transporter.profile.rejectedNotice'
+                : 'transporter.profile.pendingNotice',
+            )}
+          </AppText>
+        </Card>
+      ) : null}
+      {!profile.isPending && !profile.isError && !profile.data ? (
+        <StateView state="empty" message={t('transporter.error.profileNotFound')} />
       ) : null}
       {jobs.isError ? (
         <StateView
@@ -100,7 +114,7 @@ export default function TransporterJobsScreen() {
             {job.distanceKm === null ? t('common.notAvailable') : `${formatNumber(job.distanceKm, locale)} km`}
           </AppText>
           <AppText>
-            {t('transporter.job.fee')}: {formatNumber(job.deliveryFee, locale)} BDT
+            {t('transporter.job.fee')}: {formatMoney(job.deliveryFee, locale, t('common.currency'))}
           </AppText>
           <View className="flex-row flex-wrap gap-2">
             <View className="flex-1">
