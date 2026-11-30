@@ -14,6 +14,7 @@ import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { traceProductBatch } from '@/features/buyer/traceService';
 import type { ProductBatchTrace } from '@/features/buyer/traceTypes';
 import { useTranslation } from '@/i18n';
+import { formatDateTime } from '@/utils/units';
 
 function TraceResult({ trace }: { trace: ProductBatchTrace }) {
   const { t, locale } = useTranslation();
@@ -42,9 +43,17 @@ function TraceResult({ trace }: { trace: ProductBatchTrace }) {
         }}
       />
       <AppText variant="caption">{t('buyer.trace.district', { value: trace.district })}</AppText>
-      <AppText variant="caption">{t('buyer.trace.producedAt', { value: trace.producedAt })}</AppText>
+      <AppText variant="caption">
+        {t('buyer.trace.producedAt', {
+          value: formatDateTime(trace.producedAt, locale, { dateOnly: true }) || t('common.notAvailable'),
+        })}
+      </AppText>
       {trace.harvestDate ? (
-        <AppText variant="caption">{t('buyer.trace.harvestDate', { value: trace.harvestDate })}</AppText>
+        <AppText variant="caption">
+          {t('buyer.trace.harvestDate', {
+            value: formatDateTime(trace.harvestDate, locale, { dateOnly: true }) || t('common.notAvailable'),
+          })}
+        </AppText>
       ) : null}
       <AppText variant="caption">
         {t('buyer.trace.quantity', { value: `${trace.quantity} ${t(`unit.${trace.unit}`)}` })}

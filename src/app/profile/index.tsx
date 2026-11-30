@@ -18,6 +18,7 @@ import { useTranslation } from '@/i18n';
 import type { TranslationKey } from '@/i18n';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Role } from '@/types/user';
+import { formatDateTime } from '@/utils/units';
 
 const roleKeys: Record<Role, TranslationKey> = {
   farmer: 'roles.farmer',
@@ -139,7 +140,8 @@ export default function ProfileScreen() {
           </AppText>
           {profile?.createdAt ? (
             <AppText variant="caption">
-              {t('common.memberSince')} {new Date(profile.createdAt).toLocaleDateString(locale === 'bn' ? 'bn-BD' : 'en-GB')}
+              {t('common.memberSince')}{' '}
+              {formatDateTime(profile.createdAt, locale, { dateOnly: true }) || t('common.notAvailable')}
             </AppText>
           ) : null}
         </Card>

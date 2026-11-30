@@ -5,8 +5,11 @@ import { View } from 'react-native';
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
+import { Skeleton } from '@/components/common/Skeleton';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { getBuyerDelivery } from '@/features/transporter/deliveryService';
-import { useTranslation, type TranslationKey } from '@/i18n';
+import { useTranslation } from '@/i18n';
+import { formatDateTime } from '@/utils/units';
 
 /** Buyer-facing delivery progress, code and latest transporter location. */
 export function BuyerDeliveryCard({
@@ -16,14 +19,21 @@ export function BuyerDeliveryCard({
   orderId: string;
   items: { productId: string }[];
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const delivery = useQuery({
     queryKey: ['buyer', 'delivery', orderId],
     queryFn: () => getBuyerDelivery(orderId),
     enabled: Boolean(orderId),
   });
 
-  if (delivery.isPending) return <Card><AppText variant="caption">{t('common.loading')}</AppText></Card>;
+  if (delivery.isPending) {
+    return (
+      <Card className="gap-2">
+        <Skeleton height={20} width="40%" />
+        <Skeleton height={56} />
+      </Card>
+    );
+  }
   if (delivery.isError) return null;
 
   const data = delivery.data;
@@ -34,9 +44,7 @@ export function BuyerDeliveryCard({
   return (
     <Card className="gap-2">
       <AppText variant="label">{t('buyer.delivery.title')}</AppText>
-      <AppText variant="caption">
-        {t('common.status')}: {t(`order.status.${data!.orderStatus}` as TranslationKey)}
-      </AppText>
+      <StatusBadge status={data!.orderStatus} />
       {data!.deliveryCode ? (
         <View className="gap-1 rounded-xl bg-primary/10 p-3">
           <AppText variant="caption">{t('buyer.delivery.codeLabel')}</AppText>
@@ -52,7 +60,7 @@ export function BuyerDeliveryCard({
             {data!.location!.latitude!.toFixed(6)}, {data!.location!.longitude!.toFixed(6)}
           </AppText>
           <AppText variant="caption">
-            {new Date(data!.location!.recordedAt).toLocaleString()}
+            {formatDateTime(data!.location!.recordedAt, locale) || t('common.notAvailable')}
           </AppText>
         </View>
       ) : (

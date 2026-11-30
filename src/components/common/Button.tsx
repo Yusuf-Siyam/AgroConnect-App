@@ -28,6 +28,8 @@ export function Button({
   variant = 'primary',
   testID,
   className = '',
+  accessibilityLabel,
+  accessibilityHint,
 }: {
   label: string;
   onPress?: () => void;
@@ -36,6 +38,8 @@ export function Button({
   variant?: Variant;
   testID?: string;
   className?: string;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }) {
   const inactive = disabled || loading;
 
@@ -43,6 +47,8 @@ export function Button({
     <TouchableOpacity
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}

@@ -9,8 +9,10 @@ import { ReviewSection } from '@/components/buyer/ReviewSection';
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { PriceTag } from '@/components/common/PriceTag';
+import { QuantityStepper } from '@/components/common/QuantityStepper';
 import { StateView } from '@/components/common/StateView';
-import { TextField } from '@/components/common/TextField';
 import { addToCart } from '@/features/buyer/cartService';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { getMarketplaceProduct } from '@/features/buyer/marketplaceService';
@@ -21,7 +23,7 @@ import {
 } from '@/features/buyer/wishlistService';
 import type { TranslationKey } from '@/i18n';
 import { useTranslation } from '@/i18n';
-import { formatNumber, unitConversionLabel } from '@/utils/units';
+import { formatDateTime } from '@/utils/units';
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,6 +31,7 @@ export default function ProductDetailScreen() {
   const queryClient = useQueryClient();
   const [quantityInput, setQuantityInput] = useState('');
   const [actionMessage, setActionMessage] = useState<TranslationKey | null>(null);
+  const [wishlistRemoveOpen, setWishlistRemoveOpen] = useState(false);
 
   const product = useQuery({
     queryKey: ['buyer', 'product', id],
@@ -60,6 +63,7 @@ export default function ProductDetailScreen() {
       setActionMessage(
         variables.saved ? 'buyer.product.removedFromWishlist' : 'buyer.product.addedToWishlist',
       );
+      setWishlistRemoveOpen(false);
       await queryClient.invalidateQueries({ queryKey: ['buyer', 'wishlist'] });
     },
   });
@@ -88,7 +92,11 @@ export default function ProductDetailScreen() {
   const rating = item.ratingSummary ?? { average: 0, count: 0 };
   const name = locale === 'bn' ? item.name.bn : item.name.en;
   const description = locale === 'bn' ? item.description.bn : item.description.en;
-  const quantity = quantityInput.trim() === '' ? item.minOrderQty : Number(quantityInput);
+  const maxQuantity = Math.max(item.minOrderQty, item.stock);
+  const parsedQuantity = Number(quantityInput);
+  const quantity = Number.isFinite(parsedQuantity)
+    ? Math.min(Math.max(parsedQuantity, item.minOrderQty), maxQuantity)
+    : item.minOrderQty;
   const saved = Boolean(wishlist.data?.items.some((productItem) => productItem.id === item.id));
   const actionError = cartMutation.error ?? wishlistMutation.error;
 
@@ -104,6 +112,7 @@ export default function ProductDetailScreen() {
                   source={{ uri: image }}
                   className="h-52 w-64 rounded-2xl bg-canvas"
                   resizeMode="cover"
+                  accessibilityLabel={name}
                 />
               ))
             ) : (
@@ -115,18 +124,20 @@ export default function ProductDetailScreen() {
         </ScrollView>
 
         <Card className="gap-3">
-          <AppText variant="title" className="text-primary">
-            {formatNumber(item.price, locale)} / {t(`unit.${item.unit}` as TranslationKey)}
-          </AppText>
+          <PriceTag amount={item.price} unit={item.unit} variant="title" className="text-primary" />
           {item.emergency ? (
             <View className="gap-1">
               <AppText className="font-semibold text-amber-700">
                 {t('buyer.deals.discount', { value: item.emergency.discountPercent })}
               </AppText>
-              <AppText variant="caption">{t('buyer.deals.expiresAt', { date: new Date(item.emergency.expiresAt).toLocaleString() })}</AppText>
+              <AppText variant="caption">
+                {t('buyer.deals.expiresAt', {
+                  date: formatDateTime(item.emergency.expiresAt, locale) || t('common.notAvailable'),
+                })}
+              </AppText>
             </View>
           ) : null}
-          <AppText variant="caption">{unitConversionLabel(locale)}</AppText>
+          <AppText variant="caption">{t('buyer.product.unitConversion')}</AppText>
           <AppText>{t('buyer.product.stockCount', { count: item.stock })}</AppText>
           <AppText variant="caption">{t('buyer.product.minOrder', { count: item.minOrderQty })}</AppText>
           <AppText variant="caption">
@@ -148,7 +159,8 @@ export default function ProductDetailScreen() {
             {t('common.variety')}: {item.harvestInfo.variety}
           </AppText>
           <AppText variant="caption">
-            {t('common.date')}: {item.harvestDate}
+            {t('common.date')}:{' '}
+            {formatDateTime(item.harvestDate, locale, { dateOnly: true }) || t('common.notAvailable')}
           </AppText>
         </Card>
 
@@ -164,11 +176,12 @@ export default function ProductDetailScreen() {
         </Card>
 
         <Card className="gap-3">
-          <TextField
-            label={t('common.quantity')}
-            value={quantityInput}
-            onChangeText={setQuantityInput}
-            keyboardType="numeric"
+          <QuantityStepper
+            value={quantity}
+            min={item.minOrderQty}
+            max={Math.max(item.minOrderQty, item.stock)}
+            onChange={(next) => setQuantityInput(String(next))}
+            disabled={cartMutation.isPending}
           />
           <Button
             label={t('buyer.product.addToCart')}
@@ -181,7 +194,9 @@ export default function ProductDetailScreen() {
             }
             variant="outline"
             loading={wishlistMutation.isPending}
-            onPress={() => wishlistMutation.mutate({ productId: item.id, saved })}
+            onPress={() =>
+              saved ? setWishlistRemoveOpen(true) : wishlistMutation.mutate({ productId: item.id, saved })
+            }
           />
           {actionError ? (
             <AppText variant="error">
@@ -190,6 +205,15 @@ export default function ProductDetailScreen() {
           ) : null}
           {actionMessage ? <AppText>{t(actionMessage)}</AppText> : null}
         </Card>
+        <ConfirmDialog
+          visible={wishlistRemoveOpen}
+          title={t('buyer.wishlist.removeConfirmTitle')}
+          message={t('buyer.wishlist.removeConfirmMessage')}
+          confirmLabel={t('common.remove')}
+          loading={wishlistMutation.isPending && wishlistMutation.variables?.saved === true}
+          onConfirm={() => wishlistMutation.mutate({ productId: item.id, saved: true })}
+          onCancel={() => setWishlistRemoveOpen(false)}
+        />
 
         <ReviewSection productId={item.id} />
       </View>

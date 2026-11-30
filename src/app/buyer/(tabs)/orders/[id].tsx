@@ -9,12 +9,16 @@ import { StartChatButton } from '@/components/chat/StartChatButton';
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { PriceTag } from '@/components/common/PriceTag';
 import { StateView } from '@/components/common/StateView';
 import { TextField } from '@/components/common/TextField';
+import { Timeline } from '@/components/common/Timeline';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { cancelBuyerOrder, getBuyerOrder } from '@/features/buyer/orderService';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { useTranslation, type TranslationKey } from '@/i18n';
-import { formatNumber } from '@/utils/units';
+import { formatDateTime, formatMoney } from '@/utils/units';
 
 export default function BuyerOrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,6 +26,7 @@ export default function BuyerOrderDetailScreen() {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
   const [cancelled, setCancelled] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
 
   const order = useQuery({
     queryKey: ['buyer', 'order', id],
@@ -41,6 +46,7 @@ export default function BuyerOrderDetailScreen() {
     onSuccess: async () => {
       setReason('');
       setCancelled(true);
+      setCancelOpen(false);
       await invalidate();
     },
   });
@@ -72,11 +78,13 @@ export default function BuyerOrderDetailScreen() {
       <Card className="gap-2">
         <View className="flex-row items-center justify-between gap-3">
           <AppText>{t('common.status')}</AppText>
-          <AppText className="font-semibold">{t(`order.status.${data.status}` as TranslationKey)}</AppText>
+          <StatusBadge status={data.status} />
         </View>
-        <AppText variant="caption">{new Date(data.createdAt).toLocaleString()}</AppText>
-        <AppText>
-          {t('common.price')}: {formatNumber(data.totalAmount, locale)}
+        <AppText variant="caption">
+          {formatDateTime(data.createdAt, locale) || t('common.notAvailable')}
+        </AppText>
+        <AppText variant="label">
+          {t('common.price')}: {formatMoney(data.totalAmount, locale, t('common.currency'))}
         </AppText>
         <AppText variant="caption">
           {t('buyer.orders.farmer')}: {data.sellerIds[0]?.slice(0, 8) ?? t('common.notAvailable')}
@@ -104,9 +112,8 @@ export default function BuyerOrderDetailScreen() {
           <AppText className="font-semibold">
             {locale === 'bn' ? item.name.bn ?? item.name.en ?? '' : item.name.en ?? item.name.bn ?? ''}
           </AppText>
-          <AppText variant="caption">
-            {item.quantity} × {formatNumber(item.unitPrice, locale)} {t(`unit.${item.unit}` as TranslationKey)}
-          </AppText>
+          <AppText variant="caption">{t('common.quantityValue', { value: item.quantity })}</AppText>
+          <PriceTag amount={item.unitPrice} unit={item.unit} variant="caption" className="text-muted" />
         </Card>
       ))}
 
@@ -128,17 +135,18 @@ export default function BuyerOrderDetailScreen() {
         {data.statusHistory.length === 0 ? (
           <AppText variant="caption">{t('buyer.orders.historyEmpty')}</AppText>
         ) : (
-          data.statusHistory.map((event) => (
-            <AppText key={event.id} variant="caption">
-              {t('buyer.orders.historyEntry', {
+          <Timeline
+            entries={data.statusHistory.map((event) => ({
+              id: event.id,
+              label: t('buyer.orders.historyEntry', {
                 from: event.from
                   ? t(`order.status.${event.from}` as TranslationKey)
                   : t('buyer.orders.historyStart'),
                 to: t(`order.status.${event.to}` as TranslationKey),
-                date: new Date(event.createdAt).toLocaleString(),
-              })}
-            </AppText>
-          ))
+                date: formatDateTime(event.createdAt, locale) || t('common.notAvailable'),
+              }),
+            }))}
+          />
         )}
       </Card>
 
@@ -160,13 +168,22 @@ export default function BuyerOrderDetailScreen() {
             label={t('buyer.orders.cancelAction')}
             variant="danger"
             loading={cancel.isPending}
-            onPress={() => cancel.mutate()}
+            onPress={() => setCancelOpen(true)}
           />
         </Card>
       ) : null}
       {cancelled ? (
         <AppText variant="caption">{t('buyer.orders.cancelSuccess')}</AppText>
       ) : null}
+      <ConfirmDialog
+        visible={cancelOpen}
+        title={t('buyer.orders.cancelConfirmTitle')}
+        message={t('buyer.orders.cancelConfirmMessage')}
+        confirmLabel={t('buyer.orders.cancelAction')}
+        loading={cancel.isPending}
+        onConfirm={() => cancel.mutate()}
+        onCancel={() => setCancelOpen(false)}
+      />
     </BuyerPage>
   );
 }

@@ -19,7 +19,7 @@ import { getFarmerProfile } from '@/features/buyer/marketplaceService';
 import { createOrderCheckout } from '@/features/buyer/orderService';
 import { checkoutSchema, type CheckoutValues } from '@/features/buyer/schemas';
 import { useTranslation } from '@/i18n';
-import { formatNumber } from '@/utils/units';
+import { formatMoney } from '@/utils/units';
 
 export default function CheckoutScreen() {
   const { t, locale } = useTranslation();
@@ -136,16 +136,16 @@ export default function CheckoutScreen() {
               {group.items.map((item) => (
                 <AppText key={item.productId} variant="caption">
                   {locale === 'bn' ? item.name.bn : item.name.en} × {item.quantity} —{' '}
-                  {formatNumber(item.lineTotal, locale)}
+                  {formatMoney(item.lineTotal, locale, t('common.currency'))}
                 </AppText>
               ))}
               <AppText>
-                {t('buyer.checkout.total')}: {formatNumber(group.subtotal, locale)}
+                {t('buyer.checkout.total')}: {formatMoney(group.subtotal, locale, t('common.currency'))}
               </AppText>
             </View>
           ))}
           <AppText variant="label">
-            {t('buyer.checkout.total')}: {formatNumber(total, locale)}
+            {t('buyer.checkout.total')}: {formatMoney(total, locale, t('common.currency'))}
           </AppText>
         </Card>
 

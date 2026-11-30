@@ -7,12 +7,14 @@ import { BuyerPage } from '@/components/buyer/BuyerPage';
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
+import { Skeleton } from '@/components/common/Skeleton';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { listBuyerOrders } from '@/features/buyer/orderService';
 import { ORDER_STATUSES, type OrderStatus } from '@/features/orders/types';
 import { useTranslation, type TranslationKey } from '@/i18n';
-import { formatNumber } from '@/utils/units';
+import { formatDateTime, formatMoney } from '@/utils/units';
 
 type StatusFilter = 'all' | OrderStatus;
 
@@ -47,7 +49,13 @@ export default function BuyerOrdersScreen() {
         ))}
       </View>
 
-      {orders.isPending ? <StateView state="loading" /> : null}
+      {orders.isPending ? (
+        <View className="gap-2">
+          <Skeleton height={72} />
+          <Skeleton height={72} />
+          <Skeleton height={72} />
+        </View>
+      ) : null}
       {orders.isError ? (
         <StateView
           state="error"
@@ -67,12 +75,14 @@ export default function BuyerOrdersScreen() {
         <Card key={order.id} className="gap-2">
           <View className="flex-row items-center justify-between gap-3">
             <AppText className="font-semibold">#{order.id.slice(0, 8)}</AppText>
-            <AppText variant="caption">{t(`order.status.${order.status}` as TranslationKey)}</AppText>
+            <StatusBadge status={order.status} />
           </View>
-          <AppText variant="caption">{new Date(order.createdAt).toLocaleString()}</AppText>
+          <AppText variant="caption">
+            {formatDateTime(order.createdAt, locale) || t('common.notAvailable')}
+          </AppText>
           <AppText>
             {t('buyer.orders.itemCount', { count: order.items.length })} · {t('common.price')}{' '}
-            {formatNumber(order.totalAmount, locale)}
+            {formatMoney(order.totalAmount, locale, t('common.currency'))}
           </AppText>
           <Button
             label={t('common.details')}

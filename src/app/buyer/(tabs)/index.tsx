@@ -6,6 +6,7 @@ import { BuyerPage } from '@/components/buyer/BuyerPage';
 import { FilterSheet } from '@/components/buyer/FilterSheet';
 import { ProductCard } from '@/components/buyer/ProductCard';
 import { Button } from '@/components/common/Button';
+import { Skeleton } from '@/components/common/Skeleton';
 import { StateView } from '@/components/common/StateView';
 import { TextField } from '@/components/common/TextField';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
@@ -82,7 +83,14 @@ export default function MarketplaceScreen() {
           </View>
         </ScrollView>
 
-        {products.isPending ? <StateView state="loading" /> : null}
+        {products.isPending ? (
+          <View className="flex-row flex-wrap gap-3">
+            <Skeleton height={180} width="48%" />
+            <Skeleton height={180} width="48%" />
+            <Skeleton height={180} width="48%" />
+            <Skeleton height={180} width="48%" />
+          </View>
+        ) : null}
         {products.isError ? (
           <StateView
             state="error"

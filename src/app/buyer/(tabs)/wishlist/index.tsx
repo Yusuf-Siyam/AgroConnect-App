@@ -1,21 +1,23 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Image, View } from 'react-native';
 
 import { BuyerPage } from '@/components/buyer/BuyerPage';
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { PriceTag } from '@/components/common/PriceTag';
 import { StateView } from '@/components/common/StateView';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
-import type { TranslationKey } from '@/i18n';
 import { useTranslation } from '@/i18n';
 import { listWishlist, removeFromWishlist } from '@/features/buyer/wishlistService';
-import { formatNumber } from '@/utils/units';
 
 export default function WishlistScreen() {
   const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
+  const [removeId, setRemoveId] = useState<string | null>(null);
 
   const wishlist = useInfiniteQuery({
     queryKey: ['buyer', 'wishlist'],
@@ -27,6 +29,7 @@ export default function WishlistScreen() {
   const remove = useMutation({
     mutationFn: removeFromWishlist,
     onSuccess: async () => {
+      setRemoveId(null);
       await queryClient.invalidateQueries({ queryKey: ['buyer', 'wishlist'] });
     },
   });
@@ -83,9 +86,7 @@ export default function WishlistScreen() {
               <AppText className="font-semibold">
                 {locale === 'bn' ? item.name.bn : item.name.en}
               </AppText>
-              <AppText>
-                {formatNumber(item.price, locale)} / {t(`unit.${item.unit}` as TranslationKey)}
-              </AppText>
+              <PriceTag amount={item.price} unit={item.unit} />
               <View className="flex-row gap-2">
                 <Button
                   label={t('common.details')}
@@ -97,8 +98,8 @@ export default function WishlistScreen() {
                 <Button
                   label={t('buyer.cart.removeAction')}
                   variant="danger"
-                  loading={remove.isPending}
-                  onPress={() => remove.mutate(item.id)}
+                  loading={remove.isPending && remove.variables === item.id}
+                  onPress={() => setRemoveId(item.id)}
                 />
               </View>
             </Card>
@@ -113,6 +114,17 @@ export default function WishlistScreen() {
           ) : null}
         </View>
       )}
+      <ConfirmDialog
+        visible={removeId !== null}
+        title={t('buyer.wishlist.removeConfirmTitle')}
+        message={t('buyer.wishlist.removeConfirmMessage')}
+        confirmLabel={t('common.remove')}
+        loading={remove.isPending}
+        onConfirm={() => {
+          if (removeId) remove.mutate(removeId);
+        }}
+        onCancel={() => setRemoveId(null)}
+      />
     </BuyerPage>
   );
 }

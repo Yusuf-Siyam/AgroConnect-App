@@ -23,3 +23,32 @@ export function formatNumber(value: number, locale: Locale): string {
     maximumFractionDigits: 2,
   }).format(value);
 }
+
+/** BDT amount label. The currency word comes from the locale dictionary. */
+export function formatMoney(value: number, locale: Locale, currencyLabel: string): string {
+  return `${formatNumber(value, locale)} ${currencyLabel}`;
+}
+
+/**
+ * Business dates are always rendered in Asia/Dhaka, never the device zone.
+ * Invalid values return an empty string so callers can supply a localized
+ * fallback such as `common.notAvailable`.
+ */
+export function formatDateTime(
+  value: string | number | Date,
+  locale: Locale,
+  options: { dateOnly?: boolean } = {},
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+
+  return new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-BD', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    ...(options.dateOnly
+      ? {}
+      : { hour: '2-digit', minute: '2-digit', hour12: true }),
+  }).format(date);
+}

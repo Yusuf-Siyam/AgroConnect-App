@@ -1355,3 +1355,25 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 
 `git diff --check` is clean. The first emulator run exposed the pre-existing read-after-write transaction defect in emergency acceptance and a web-SDK `exists` assertion mistake in the new rules test; both were fixed and the complete gate was re-run from scratch. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
 
+## Buyer completeness - STEP 3 shared buyer UI and formatting
+
+- Added reusable NativeWind/RN primitives: `PriceTag`, `QuantityStepper`, `StatusBadge`, `Timeline`, `Skeleton`, `ConfirmDialog` and `Toast`; `Button` now accepts explicit localized `accessibilityLabel`/`accessibilityHint` props.
+- Added `formatMoney()` and `formatDateTime()` in `src/utils/units.ts`. All rendered business dates now use `Asia/Dhaka` and invalid values fall back to `common.notAvailable`; money uses BDT with a locale-supplied currency label.
+- Buyer marketplace, deals, cart, wishlist, product detail, checkout, orders, groups and delivery card now use the shared components. Raw status/category enums, `.toLocaleString()`/`.toLocaleDateString()`, and inline price strings are gone from buyer screens.
+- Destructive cart, wishlist, order-cancel and group-leave actions now go through `ConfirmDialog`; group join/leave feedback uses `Toast`; per-row cart/wishlist pending state is scoped to the row id.
+- Added paired `en`/`bn` keys for currency, stepper a11y, group statuses, all 16 marketplace categories and the new confirmations. Bangla remains the default locale and `MAUND_TO_KG = 40` with owner-confirmation wording is untouched.
+- Added `src/utils/format.test.ts` with one scenario each for Dhaka timezone, invalid-date fallback and BDT amount formatting.
+
+### STEP 3 verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| Mobile tests | `npm run test:mobile` | PASS — 144 tests / 26 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 67 tests / 16 suites, 0 failures. |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 138 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+
+`git diff --check` is clean. A transient `google-gax/fallback` resolution failure and a lost temporary JDK interrupted earlier emulator attempts; the JDK was reinstalled and the complete gate was re-run from scratch. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
+

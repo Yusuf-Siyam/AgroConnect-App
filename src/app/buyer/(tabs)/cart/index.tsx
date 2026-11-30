@@ -1,11 +1,15 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { BuyerPage } from '@/components/buyer/BuyerPage';
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { PriceTag } from '@/components/common/PriceTag';
+import { QuantityStepper } from '@/components/common/QuantityStepper';
 import { StateView } from '@/components/common/StateView';
 import {
   clearCart,
@@ -16,14 +20,15 @@ import {
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { getFarmerProfile } from '@/features/buyer/marketplaceService';
 import type { CartItem } from '@/features/buyer/types';
-import type { TranslationKey } from '@/i18n';
 import { useTranslation } from '@/i18n';
-import { formatNumber } from '@/utils/units';
+import { formatMoney } from '@/utils/units';
 
 export default function CartScreen() {
   const { t, locale } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
   const cart = useQuery({ queryKey: ['buyer', 'cart'], queryFn: getCart });
 
   const sellerIds = [...new Set((cart.data?.items ?? []).map((item) => item.sellerId))];
@@ -50,9 +55,20 @@ export default function CartScreen() {
   });
   const remove = useMutation({
     mutationFn: removeCartItem,
-    onSuccess: invalidate,
+    onSuccess: async () => {
+      setRemoveId(null);
+      await invalidate();
+    },
   });
-  const clear = useMutation({ mutationFn: clearCart, onSuccess: invalidate });
+  const clear = useMutation({
+    mutationFn: clearCart,
+    onSuccess: async () => {
+      setClearOpen(false);
+      await invalidate();
+    },
+  });
+  const updatingId = update.isPending ? update.variables?.productId : undefined;
+  const removingId = remove.isPending ? remove.variables : undefined;
 
   if (cart.isPending) {
     return (
@@ -116,39 +132,38 @@ export default function CartScreen() {
                       <AppText className="font-semibold">
                         {locale === 'bn' ? item.name.bn : item.name.en}
                       </AppText>
-                      <AppText variant="caption">
-                        {formatNumber(item.unitPrice, locale)} /{' '}
-                        {t(`unit.${item.unit}` as TranslationKey)}
-                        {item.priceSource === 'emergency' && item.discountPercent ? ` · ${t('buyer.deals.discount', { value: item.discountPercent })}` : ''}
-                      </AppText>
+                      <PriceTag
+                        amount={item.unitPrice}
+                        unit={item.unit}
+                        variant="caption"
+                        className="text-muted"
+                      />
+                      {item.priceSource === 'emergency' && item.discountPercent ? (
+                        <AppText variant="caption">
+                          {t('buyer.deals.discount', { value: item.discountPercent })}
+                        </AppText>
+                      ) : null}
                     </View>
                   </View>
                   <View className="flex-row items-center gap-3">
-                    <Button
-                      label={t('common.decrease')}
-                      variant="outline"
-                      disabled={item.quantity <= item.minOrderQty}
-                      onPress={() =>
-                        update.mutate({ productId: item.productId, quantity: item.quantity - 1 })
-                      }
-                    />
-                    <AppText>{item.quantity}</AppText>
-                    <Button
-                      label={t('common.increase')}
-                      variant="outline"
-                      disabled={item.quantity >= item.stock}
-                      onPress={() =>
-                        update.mutate({ productId: item.productId, quantity: item.quantity + 1 })
-                      }
+                    <QuantityStepper
+                      value={item.quantity}
+                      min={item.minOrderQty}
+                      max={Math.max(item.minOrderQty, item.stock)}
+                      disabled={updatingId === item.productId}
+                      onChange={(quantity) => update.mutate({ productId: item.productId, quantity })}
                     />
                     <Button
                       label={t('buyer.cart.removeAction')}
                       variant="danger"
-                      onPress={() => remove.mutate(item.productId)}
+                      loading={removingId === item.productId}
+                      onPress={() => setRemoveId(item.productId)}
                     />
                   </View>
                   <AppText variant="caption">
-                    {t('buyer.cart.lineTotal', { amount: formatNumber(item.lineTotal, locale) })}
+                    {t('buyer.cart.lineTotal', {
+                      amount: formatMoney(item.lineTotal, locale, t('common.currency')),
+                    })}
                   </AppText>
                   {!item.available ? (
                     <AppText variant="error">{t('error.cartItemUnavailable')}</AppText>
@@ -160,7 +175,7 @@ export default function CartScreen() {
 
           <Card className="gap-3">
             <AppText variant="label">
-              {t('buyer.checkout.total')}: {formatNumber(total, locale)}
+              {t('buyer.checkout.total')}: {formatMoney(total, locale, t('common.currency'))}
             </AppText>
             <Button
               label={t('buyer.cart.checkoutAction')}
@@ -171,11 +186,31 @@ export default function CartScreen() {
               label={t('buyer.cart.clearAction')}
               variant="outline"
               loading={clear.isPending}
-              onPress={() => clear.mutate()}
+              onPress={() => setClearOpen(true)}
             />
           </Card>
         </View>
       )}
+      <ConfirmDialog
+        visible={removeId !== null}
+        title={t('buyer.cart.removeConfirmTitle')}
+        message={t('buyer.cart.removeConfirmMessage')}
+        confirmLabel={t('common.remove')}
+        loading={remove.isPending}
+        onConfirm={() => {
+          if (removeId) remove.mutate(removeId);
+        }}
+        onCancel={() => setRemoveId(null)}
+      />
+      <ConfirmDialog
+        visible={clearOpen}
+        title={t('buyer.cart.clearConfirmTitle')}
+        message={t('buyer.cart.clearConfirmMessage')}
+        confirmLabel={t('buyer.cart.clearAction')}
+        loading={clear.isPending}
+        onConfirm={() => clear.mutate()}
+        onCancel={() => setClearOpen(false)}
+      />
     </BuyerPage>
   );
 }

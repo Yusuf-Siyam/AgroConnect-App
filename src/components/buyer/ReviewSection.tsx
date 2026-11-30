@@ -97,6 +97,7 @@ export function ReviewSection({ productId }: { productId: string }) {
               <Button
                 key={value}
                 label={String(value)}
+                accessibilityLabel={t('buyer.reviews.stars', { rating: value })}
                 variant={rating === value ? 'primary' : 'outline'}
                 onPress={() => setRating(value)}
               />

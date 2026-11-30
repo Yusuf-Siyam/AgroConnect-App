@@ -3,10 +3,10 @@ import { Image, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
 import { Card } from '@/components/common/Card';
+import { PriceTag } from '@/components/common/PriceTag';
 import type { TranslationKey } from '@/i18n';
 import { useTranslation } from '@/i18n';
 import type { Product } from '@/features/farmer/types';
-import { formatNumber } from '@/utils/units';
 
 export function ProductCard({ product }: { product: Product }) {
   const { t, locale } = useTranslation();
@@ -31,10 +31,10 @@ export function ProductCard({ product }: { product: Product }) {
         <AppText className="font-semibold" numberOfLines={2}>
           {locale === 'bn' ? product.name.bn : product.name.en}
         </AppText>
-        <AppText variant="caption">{product.category}</AppText>
-        <AppText className="font-semibold text-primary">
-          {formatNumber(product.price, locale)} / {t(`unit.${product.unit}` as TranslationKey)}
+        <AppText variant="caption">
+          {t(`category.${product.category}` as TranslationKey)}
         </AppText>
+        <PriceTag amount={product.price} unit={product.unit} variant="label" className="text-primary" />
         {product.emergency ? (
           <AppText variant="caption" className="text-amber-700">
             {t('buyer.deals.discount', { value: product.emergency.discountPercent })}

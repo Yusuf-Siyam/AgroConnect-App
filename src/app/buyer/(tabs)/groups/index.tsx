@@ -6,10 +6,13 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { Screen } from '@/components/common/Screen';
+import { Skeleton } from '@/components/common/Skeleton';
 import { StateView } from '@/components/common/StateView';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { listGroupPurchases, type GroupPurchase, type GroupPurchaseList } from '@/features/buyer/groupService';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { formatDateTime } from '@/utils/units';
 
 const PAGE_SIZE = 20;
 
@@ -59,7 +62,12 @@ export default function BuyerGroupsScreen() {
       {error ? (
         <StateView state="error" message={t(error)} onRetry={() => void load(0, { refresh: true })} />
       ) : null}
-      {loading ? <StateView state="loading" /> : null}
+      {loading ? (
+        <View className="gap-2">
+          <Skeleton height={96} />
+          <Skeleton height={96} />
+        </View>
+      ) : null}
       <FlatList
         className="mt-4"
         data={items}
@@ -69,12 +77,17 @@ export default function BuyerGroupsScreen() {
         renderItem={({ item }) => {
           const progress = item.targetQuantity > 0 ? Math.min(1, item.committedQuantity / item.targetQuantity) : 0;
           return (
-            <Pressable onPress={() => router.push(`/buyer/groups/${item.id}` as never)} className="mb-3">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('buyer.groups.cardTitle')}
+              onPress={() => router.push(`/buyer/groups/${item.id}` as never)}
+              className="mb-3"
+            >
               <Card>
                 <View className="flex-row justify-between items-start">
                   <View className="flex-1 pr-3">
                     <AppText className="font-semibold">{t('buyer.groups.cardTitle')}</AppText>
-                    <AppText className="text-xs text-gray-500 mt-1">{item.status}</AppText>
+                    <StatusBadge status={item.status} kind="group" />
                   </View>
                   <AppText className="text-gray-400">{">"}</AppText>
                 </View>
@@ -82,10 +95,16 @@ export default function BuyerGroupsScreen() {
                   <View className="h-2 bg-primary-600" style={{ width: `${progress * 100}%` }} />
                 </View>
                 <AppText className="text-xs text-gray-600 mt-2">
-                  {t('buyer.groups.progress', { committed: item.committedQuantity, target: item.targetQuantity, unit: item.unit })}
+                  {t('buyer.groups.progress', {
+                    committed: item.committedQuantity,
+                    target: item.targetQuantity,
+                    unit: t(`unit.${item.unit}` as TranslationKey),
+                  })}
                 </AppText>
                 <AppText className="text-xs text-gray-500 mt-1">
-                  {t('buyer.groups.deadline', { date: new Date(item.deadline).toLocaleDateString(locale === 'bn' ? 'bn-BD' : 'en-GB') })}
+                  {t('buyer.groups.deadline', {
+                    date: formatDateTime(item.deadline, locale, { dateOnly: true }) || t('common.notAvailable'),
+                  })}
                 </AppText>
               </Card>
             </Pressable>
