@@ -313,6 +313,16 @@ Do **not** use `--only storage` or include `storage` in deploy targets.
 3. Log out and register a **buyer** (or use a separate browser profile). Open the marketplace, search/filter for the product, view its detail page, add it to the cart and wishlist, and open the checkout preview.
 4. Confirm the cart shows the current backend price and grouped farmer summary. Real order submission is available (Phase 07A), but no order can become `paid` until deferred Phase 07B.
 
+### Dev demo seed (emulator only)
+
+With the emulators running, create buyer/farmer demo data for local QA:
+
+```powershell
+npm run seed:dev-demo
+```
+
+The script refuses to run unless `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` are set and `NODE_ENV` is not `production`. It creates or reuses `[DEMO]` buyer/farmer users, active products, an emergency listing, a joined group purchase, cart, wishlist, and one in-app notification. It is emulator-only, creates no payment/fake payment flow, and is never bundled into the app.
+
 ### Phase 08 dev seed (emulator only)
 
 With the emulators running and the backend not required for the seed itself, create a real `paid` order plus its delivery job:

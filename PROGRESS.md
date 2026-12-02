@@ -1430,3 +1430,23 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 
 `git diff --check` is clean. All six gates passed before commit 5 was created. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`; the static shape check above found no missing index. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
 
+## Buyer completeness - STEP 6 dev-only seed and mobile regressions
+
+- Added `backend/src/scripts/seedDevDemo.ts` as a dev-only emulator seed. It refuses to run without `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST`, refuses `NODE_ENV=production`, and creates only emulator data through Firebase Admin/Auth and existing backend services. All seeded display names/products use `[DEMO]`; the seed creates buyer/farmer demo users, active products, an emergency listing, a joined group purchase, cart, wishlist, and one in-app notification. It includes no payment flow, fake payment UI, keys, secrets, or user images.
+- Added root/backend `seed:dev-demo` scripts and kept `seed:dev-paid-order` intact. `RUN.md` now documents the emulator-only buyer demo seed alongside the existing paid-order delivery seed.
+- Added one-scenario mobile service regressions for buyer/cart, wishlist, order, group, review, emergency, transporter buyer-delivery, and chat notification API wrappers. Tests stub `api` methods, toggle `env.isApiConfigured`, and assert request paths/payloads and parsed responses only; they are registered in the explicit `test:mobile` list because `tsconfig.json` excludes `src/**/*.test.ts`.
+- No new client Firestore query/index was introduced. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`.
+
+### STEP 6 verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| Mobile tests | `npm run test:mobile` | PASS — 183 tests / 37 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 67 tests / 16 suites, 0 failures. |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 143 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+
+`git diff --check` is clean. All six gates passed before commit 6 was created. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
+
