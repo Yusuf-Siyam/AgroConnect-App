@@ -1450,3 +1450,23 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 
 `git diff --check` is clean. All six gates passed before commit 6 was created. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
 
+## Buyer completeness - STEP 7 docs and final verification
+
+- Updated `README.md` buyer module summary to reflect backend-only writes, server-side price/stock validation, quantity-aware emergency pricing, Bangla-default/English UI, role-allowed notification deep links, and explicit no-payment/fake-payment before deferred Phase 07B.
+- Updated `RUN.md` with a "Buyer app" smoke-test section covering emulator setup, optional `seed:dev-demo`, marketplace/cart/checkout/order/review/group/emergency flows, and the Phase 07B payment boundary. The dev demo seed remains emulator-only and guardrailed.
+- Confirmed scope boundaries remain intact: no Phase 12, no Phase 07B payments, no deferred Phase 11 price prediction/offline/voice work, no pay button, no fake payment, no `.env`/keys/secrets/user images touched or committed.
+- Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`; static query/index shape checks from STEP 5 still apply and no new client query/index was added.
+
+### STEP 7 verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| Mobile tests | `npm run test:mobile` | PASS — 183 tests / 37 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 67 tests / 16 suites, 0 failures. |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 143 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+
+`git diff --check` is clean. All six gates passed before commit 7 was created. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
+

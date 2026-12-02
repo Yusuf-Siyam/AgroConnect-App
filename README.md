@@ -136,7 +136,7 @@ Splash screen, onboarding, registration, login, OTP verification where supported
 Dashboard, product add/edit/delete, product images, harvest information, inventory management, accept/reject orders, sales analytics, earnings summary, weather forecast, market price information, harvest calendar.
 
 ### C. Buyer Module
-Marketplace, categories, search and filters, product details, farmer profiles, cart, wishlist, checkout, order history, ratings and reviews, group buying, emergency listings.
+Marketplace, categories, search and filters, product details, farmer profiles, cart, wishlist, checkout, order history, ratings and reviews, group buying, emergency listings. The buyer flow uses backend-only writes, server-side price/stock validation, quantity-aware emergency pricing, Bangla-default/English UI, and role-allowed notification deep links. No payment/fake payment is exposed before deferred Phase 07B.
 
 ### D. Transporter Module
 Registration, vehicle information, available delivery jobs, accept/reject jobs, pickup confirmation, GPS tracking, delivery status, earnings and commission.
@@ -474,7 +474,7 @@ Do not use fake APIs, hardcoded production data, or mock success responses. If c
 - [x] Checkout (Part 6B)
 - [x] Reviews (Part 6B)
 
-**Result:** Phase 06 complete. Part 6A delivered buyer tabs, a real marketplace with localized categories, search, filters, sorting and pagination, buyer-only product detail, and a privacy-safe public farmer profile. Part 6B delivered backend-managed cart and wishlist operations with live prices and stock/min-order checks, a React Hook Form + Zod checkout preview grouped by farmer, and transactionally aggregated reviews gated by a real delivered order containing the product. Order submission remains Phase 07A; all `paid`/`shipped`/`delivered` transitions remain Phase 07B/08.
+**Result:** Phase 06 complete. Part 6A delivered buyer tabs, a real marketplace with localized categories, search, filters, sorting and pagination, buyer-only product detail, and a privacy-safe public farmer profile. Part 6B delivered backend-managed cart and wishlist operations with live prices and stock/min-order checks, a React Hook Form + Zod checkout preview grouped by farmer, and transactionally aggregated reviews gated by a real delivered order containing the product. Order submission remains Phase 07A; all `paid`/`shipped`/`delivered` transitions remain Phase 07B/08. Buyer-completion hardening added quantity-aware emergency pricing across cart/checkout/wishlist, field-allow-listed REST reads for sensitive buyer data, 401 session recovery, dev-only emulator seed coverage, and explicit no-payment-before-07B behavior.
 
 ### Phase 07A - Orders
 - [x] Real buyer checkout that creates orders from the server-managed cart

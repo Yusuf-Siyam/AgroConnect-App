@@ -306,12 +306,17 @@ Do **not** use `--only storage` or include `storage` in deploy targets.
 3. Keep backend running with those env vars. Mobile calls `POST /api/uploads/sign` for signed upload params; backend decides folder and asset type.
 4. UNVERIFIED (not run here): real Cloudinary upload/delete/signed-delivery behavior against your account; Cloudinary free-plan limits/enforcement for file size, format, quota, authenticated delivery, and rate limits.
 
-## 7d. Manual buyer/farmer smoke test
+## 7d. Buyer app
 
-1. Open <http://127.0.0.1:4004> and confirm the Auth and Firestore emulators are active.
-2. In the app, register a **farmer**, create a product, set available stock, and publish it as active.
-3. Log out and register a **buyer** (or use a separate browser profile). Open the marketplace, search/filter for the product, view its detail page, add it to the cart and wishlist, and open the checkout preview.
-4. Confirm the cart shows the current backend price and grouped farmer summary. Real order submission is available (Phase 07A), but no order can become `paid` until deferred Phase 07B.
+The buyer flow is available in the mobile app with backend-only writes, Zod-validated APIs, Firestore rules/index coverage for the shipped queries, and Bangla-default/English UI copy.
+
+1. Open <http://127.0.0.1:4004> and confirm the Auth and Firestore emulators are active. Start backend and Expo as in section 4.
+2. Optional emulator-only QA data: run `npm run seed:dev-demo`. It requires `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST`, refuses `NODE_ENV=production`, and creates only `[DEMO]` buyer/farmer data (products, emergency deal, joined group, cart, wishlist, notification). It creates no payment/fake payment flow.
+3. As a **farmer**, create and publish an active product with stock. As a **buyer**, browse marketplace/deals, open product detail, add to cart/wishlist, and review checkout preview.
+4. Submit checkout from the cart. Real order creation is available through Phase 07A; no order can become `paid` until deferred Phase 07B. Do not expect a pay button or fake payment.
+5. Buyer orders show status history, delivery details when available, and cancel only for eligible statuses. Reviews are available only for delivered purchased products through the backend eligibility check.
+6. Group buys show progress/status; join/leave/cancel go through backend routes. Emergency deals show quantity-aware effective pricing and expiry; expired deals do not apply.
+7. Notifications open role-allowed targets only. Chat/message/notification writes stay backend-only; delivery chat is buyer-transporter only when assignment/order status allows it.
 
 ### Dev demo seed (emulator only)
 
