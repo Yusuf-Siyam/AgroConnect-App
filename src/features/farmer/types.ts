@@ -130,7 +130,7 @@ export type Weather = {
   fetchedAt: string;
 };
 
-export const MARKET_UNITS = ['kg', 'mon', 'ton'] as const;
+export const MARKET_UNITS = ['kg', 'gram', 'mon', 'ton'] as const;
 export type MarketUnit = (typeof MARKET_UNITS)[number];
 
 export type PricePoint = {
@@ -150,4 +150,66 @@ export type PriceHistory = {
   total: number;
   limit: number;
   offset: number;
+};
+
+export type MarketTrend = 'up' | 'down' | 'flat' | null;
+
+export type MarketPriceSnapshot = {
+  district: string;
+  pricePerKg: number;
+  originalPrice: number;
+  originalUnit: MarketUnit;
+  date: string;
+  source: string;
+};
+
+export type MarketDistrictComparison = MarketPriceSnapshot & {
+  previousPricePerKg?: number;
+  deltaPerKg?: number;
+  trend: MarketTrend;
+};
+
+export type MarketComparisonSummary = {
+  highest: MarketPriceSnapshot;
+  lowest: MarketPriceSnapshot;
+  averagePricePerKg: number;
+  districtCount: number;
+};
+
+export type MarketComparison = {
+  crop: string | null;
+  availableCrops: string[];
+  availableDistricts: string[];
+  summary: MarketComparisonSummary | null;
+  districts: MarketDistrictComparison[];
+};
+
+export type PriceBenchmark = {
+  averagePricePerKg: number;
+  lowestPricePerKg: number;
+  highestPricePerKg: number;
+  sampleCount: number;
+};
+
+export type ObservedMarketBenchmark = PriceBenchmark & {
+  latestDate: string;
+};
+
+export type MarketComparisonPosition =
+  | 'below_market'
+  | 'fair'
+  | 'above_market'
+  | 'no_benchmark';
+
+export type MyPriceComparison = {
+  productId: string;
+  productName: LocalizedText;
+  myPricePerKg: number;
+  myOriginalPrice: number;
+  myOriginalUnit: ProductUnit;
+  observedMarket: ObservedMarketBenchmark | null;
+  marketplaceAverage: PriceBenchmark | null;
+  benchmark: 'observed_market' | 'marketplace' | null;
+  diffPercent: number | null;
+  position: MarketComparisonPosition;
 };

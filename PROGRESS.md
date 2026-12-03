@@ -1516,3 +1516,29 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 | Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 145 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. Phase 05A is 6/6. |
 
 `git diff --check` is clean after the fix. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
+
+## Farmer market price comparison (stored observations only)
+
+- Extended `backend/src/types/market.ts` with district snapshots, trends, summary, benchmark and fairness-verdict types. `MARKET_UNITS` now accepts `gram` as well as `kg`, `mon` and `ton` so imported observations normalize to BDT per kg with the existing `MAUND_TO_KG` helper.
+- Added `backend/src/services/marketComparison.ts`, a pure module that normalizes units, picks the latest and previous observation per district (case-insensitive), computes highest/lowest/average and up/down/flat trends, and builds an observed-market or marketplace benchmark. The fairness verdict is `below_market` (≤ -5%), `fair` (< ±5%) or `above_market` (≥ +5%); with no real source it returns `no_benchmark` instead of inventing a price.
+- Added `GET /api/market/comparison` (authenticated) and `GET /api/market/my-comparison` (farmer-only, owned non-deleted product) in `backend/src/routes/market.ts` and `backend/src/services/market.ts`. Both read stored data only. The observed benchmark matches the product name/variety/category; the marketplace fallback aggregates only other active, in-stock, non-deleted listings in the same category and never exposes seller IDs.
+- `GET /api/market` now performs one date-ordered `priceHistory` scan and filters crop/district in memory with case-insensitive matching, keeping the existing pagination contract. This allowed removal of the unused composite `priceHistory` indexes; only the automatic single-field `date` index is needed.
+- Added mobile types and Zod parsing in `src/features/farmer/types.ts` and `src/features/farmer/marketService.ts`, mapping helpers in `src/features/farmer/priceComparison.ts`, and expanded `src/app/farmer/market/index.tsx` with a district comparison card, a farmer price-vs-market card and the existing observed-history list. The screen still shows explicit loading/error/empty states and never renders raw enum values or literal UI strings.
+- Added English/Bangla locale keys for every new label and verdict, including `gram` in the mobile market unit enum.
+- Tests: `backend/src/services/marketComparison.test.ts` covers unit normalization, trend/date-range behavior, rounding, thresholds, benchmark selection, marketplace filtering and privacy. `backend/tests/phase05B.emulator.test.ts` adds an end-to-end comparison/my-comparison scenario with ownership and role checks. `src/features/farmer/marketService.test.ts` and `src/features/farmer/priceComparison.test.ts` cover API parsing and locale-key mappings.
+- Updated `README.md` and `RUN.md` with the comparison endpoints, import shape (`kg|gram|mon|ton`), 5% fairness boundary, farmer-only ownership rule and the no-composite-index note.
+
+### Verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Backend typecheck | `node_modules/.bin/tsc -p backend/tsconfig.json --noEmit --pretty false` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Mobile tests | `npm run test:mobile` | PASS — 191 tests / 39 suites, 0 failures (up 8 tests / 2 suites for market comparison parsing and labels). |
+| Backend unit tests | `npm test --prefix backend` | PASS — 94 tests / 24 suites, 0 failures (up 12 tests / 4 suites for the pure comparison module, including the new negative-rounding assertion). |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 146 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+| Targeted Phase 05B emulator run | `firebase emulators:exec --only auth,firestore --project demo-agroconnect "npx tsx --test backend/tests/phase05B.emulator.test.ts"` | PASS — 7 tests, 0 failures, including the new district comparison and farmer price verdict scenario. |
+
+All prices come from stored `priceHistory` documents or existing marketplace listings. No sample prices, forecasts or fake observations were added. `git diff --check` is clean. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.

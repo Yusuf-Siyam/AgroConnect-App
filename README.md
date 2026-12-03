@@ -838,7 +838,7 @@ Use `http://10.0.2.2:4000` as `EXPO_PUBLIC_API_BASE_URL` on an Android emulator.
 
 ### Phase 05B setup (Orders, stock, analytics, weather, market)
 
-1. Farmer navigation exposes Inventory, Orders, Sales analytics, Weather and Market prices through the More tab. All screens call the authenticated backend; no app data is hard-coded or mocked.
+1. Farmer navigation exposes Inventory, Orders, Sales analytics, Weather and Market prices through the More tab. The Market prices screen compares observed district prices and the farmer's own price with real benchmarks; all screens call the authenticated backend and no app data is hard-coded or mocked.
 2. `PATCH /api/products/:id/stock` sets an absolute non-negative quantity in a transaction, automatically sets `out_of_stock` at zero, reactivates an `out_of_stock` product when stock is added, and appends to `products/{id}/stockHistory`. Accepting an order performs the same transactional stock update with a server-generated history reason.
 3. `GET /api/orders` supports `status`, `limit` and `offset`; `GET /api/orders/:id`, `POST /api/orders/:id/accept` and `POST /api/orders/:id/reject` are ownership-scoped. Only `pending` orders can be accepted or rejected, and rejected orders require a reason.
 4. `GET /api/analytics/farmer` derives counts from `orders` and revenue from completed `payments` that belong to a matching order. No analytics figures are cached or invented.
@@ -850,7 +850,8 @@ cd backend
 npm run market:import -- path/to/price-history.json
 ```
 
-The file must be a non-empty array of `{ "crop", "district", "date" (YYYY-MM-DD), "price", "unit" (kg|mon|ton), "source" }`. These are observed historical prices, not forecasts. Deploy the added `priceHistory` indexes with the Firestore indexes.
+The file must be a non-empty array of `{ "crop", "district", "date" (YYYY-MM-DD), "price", "unit" (kg|gram|mon|ton), "source" }`. These are observed historical prices, not forecasts. The API scans the date-ordered collection once and filters crop/district in memory, so no composite `priceHistory` index is required.
+7. `GET /api/market/comparison?crop=&from=&to=` returns the latest observation per district, normalized to BDT per kg, plus the highest/lowest/average district and an up/down/unchanged trend when a previous in-range observation exists. `GET /api/market/my-comparison?productId=` is farmer-only and compares one owned listing with either the latest observed market prices for its name/variety/category or other active, in-stock marketplace listings in the same category. The verdict is `below_market`, `fair` (within 5%) or `above_market`; when neither real source has data it returns `no_benchmark` instead of inventing a price. The farmer Market prices screen shows both comparisons and keeps the stored observation list.
 
 ### Real Firebase project setup (after emulator verification)
 

@@ -510,6 +510,108 @@ describe('Phase 05B emulator verification', () => {
     assert.ok(districtBody.total >= 1);
   });
 
+  it('compares districts and a farmer price from stored observations and listings', async () => {
+    const crop = `Compare-${randomUUID()}`;
+    const own = await createProduct(farmer, {
+      name: { bn: 'তুলনা চাল', en: crop },
+      category: 'cereal',
+      price: 60,
+      unit: 'kg',
+      harvestInfo: { district: 'Dhaka', variety: 'BR-11' },
+    });
+    await createProduct(otherFarmer, {
+      name: { bn: 'অন্য চাল', en: `Other-${randomUUID()}` },
+      category: 'cereal',
+      price: 80,
+      unit: 'kg',
+      stock: 4,
+    });
+
+    for (const observation of [
+      { district: 'Dhaka', date: '2026-11-01', price: 50 },
+      { district: 'Dhaka', date: '2026-11-05', price: 70 },
+      { district: 'Bogura', date: '2026-11-04', price: 58 },
+    ]) {
+      await admin.firestore.collection('priceHistory').doc(randomUUID()).set({
+        crop,
+        ...observation,
+        unit: 'kg',
+        source: 'District market office observation',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    const response = await fetchAs(
+      `/api/market/comparison?crop=${encodeURIComponent(crop)}`,
+      farmer.token,
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    const comparison = (await response.json()) as {
+      crop: string | null;
+      summary: {
+        highest: { district: string; pricePerKg: number };
+        lowest: { district: string; pricePerKg: number };
+        averagePricePerKg: number;
+        districtCount: number;
+      } | null;
+      districts: {
+        district: string;
+        pricePerKg: number;
+        previousPricePerKg?: number;
+        trend: string | null;
+      }[];
+    };
+    assert.equal(comparison.crop, crop);
+    assert.equal(comparison.summary?.highest.district, 'Dhaka');
+    assert.equal(comparison.summary?.highest.pricePerKg, 70);
+    assert.equal(comparison.summary?.lowest.district, 'Bogura');
+    assert.equal(comparison.summary?.averagePricePerKg, 64);
+    assert.equal(comparison.summary?.districtCount, 2);
+    const dhaka = comparison.districts.find((entry) => entry.district === 'Dhaka');
+    assert.equal(dhaka?.pricePerKg, 70);
+    assert.equal(dhaka?.previousPricePerKg, 50);
+    assert.equal(dhaka?.trend, 'up');
+
+    const mine = await fetchAs(
+      `/api/market/my-comparison?productId=${own.id}`,
+      farmer.token,
+    );
+    assert.equal(mine.status, 200, await mine.clone().text());
+    const verdict = (await mine.json()) as {
+      benchmark: string | null;
+      myPricePerKg: number;
+      diffPercent: number | null;
+      position: string;
+      observedMarket: { averagePricePerKg: number; sampleCount: number } | null;
+      marketplaceAverage: { sampleCount: number } | null;
+    };
+    assert.equal(verdict.benchmark, 'observed_market');
+    assert.equal(verdict.myPricePerKg, 60);
+    assert.equal(verdict.observedMarket?.averagePricePerKg, 64);
+    assert.equal(verdict.observedMarket?.sampleCount, 2);
+    assert.ok((verdict.marketplaceAverage?.sampleCount ?? 0) >= 1);
+    assert.equal(verdict.diffPercent, -6.3);
+    assert.equal(verdict.position, 'below_market');
+
+    const hidden = await fetchAs(
+      `/api/market/my-comparison?productId=${own.id}`,
+      otherFarmer.token,
+    );
+    assert.equal(hidden.status, 404);
+    assert.equal(await errorCode(hidden), 'PRODUCT_NOT_FOUND');
+
+    const forbidden = await fetchAs(
+      `/api/market/my-comparison?productId=${own.id}`,
+      buyer.token,
+    );
+    assert.equal(forbidden.status, 403);
+
+    const badComparison = await fetchAs('/api/market/comparison?from=2026-12-01&to=2026-11-01', farmer.token);
+    assert.equal(badComparison.status, 400);
+    assert.equal(await errorCode(badComparison), 'VALIDATION_ERROR');
+  });
+
   it('proxies weather with a timeout, cache and district fallback', async () => {
     const first = await fetchAs('/api/weather?district=Dhaka', farmer.token);
     assert.equal(first.status, 200, await first.clone().text());

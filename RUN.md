@@ -322,6 +322,22 @@ The buyer flow is available in the mobile app with backend-only writes, Zod-vali
 6. Group buys show progress/status; join/leave/cancel go through backend routes. Emergency deals show quantity-aware effective pricing and expiry; expired deals do not apply.
 7. Notifications open role-allowed targets only. Chat/message/notification writes stay backend-only; delivery chat is buyer-transporter only when assignment/order status allows it.
 
+### Market prices and price comparison (farmer)
+
+The farmer **Market prices** screen reads real `priceHistory` observations only. With the emulators and backend running, import a trusted observation file from the repository root:
+
+```powershell
+Push-Location backend
+npm run market:import -- path/to/price-history.json
+Pop-Location
+```
+
+The file is a non-empty array of `{ "crop", "district", "date" (YYYY-MM-DD), "price", "unit" (kg|gram|mon|ton), "source" }`. Nothing is seeded automatically, and no sample prices are bundled. The screen shows an explicit empty state until observations exist.
+
+Enter a crop (and optionally a district) and tap **Search prices**. The district comparison card normalizes every observation to BDT per kg and shows the highest, lowest and average district plus the latest value per district. A trend is shown only when an earlier observation for that district is inside the selected range. The **Your price vs market** card compares one of the farmer's listings with the latest observed market prices for its name/variety/category; if no matching observations exist, it falls back to other active, in-stock marketplace listings in the same category. The verdict is below market, fair (within 5%) or above market, and `no benchmark` when neither real source has data. The screen never estimates future prices.
+
+Both comparison endpoints require authentication; `GET /api/market/my-comparison` additionally requires the `farmer` role and an owned, non-deleted product. The API uses one date-ordered `priceHistory` scan and filters in memory, so the previous composite `priceHistory` indexes are not needed; deploy `firestore:indexes` as usual for the existing product/order indexes.
+
 ### Dev demo seed (emulator only)
 
 With the emulators running, create buyer/farmer demo data for local QA:

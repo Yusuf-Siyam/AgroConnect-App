@@ -18,6 +18,23 @@ export const marketQuerySchema = z
     message: 'from must be before to',
   });
 
+export const marketComparisonQuerySchema = z
+  .object({
+    crop: z.string().trim().min(1).max(80).optional(),
+    from: dateSchema.optional(),
+    to: dateSchema.optional(),
+  })
+  .strict()
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    message: 'from must be before to',
+  });
+
+export const myPriceComparisonQuerySchema = z
+  .object({
+    productId: z.string().trim().min(1).max(128),
+  })
+  .strict();
+
 export const priceHistoryImportSchema = z
   .array(
     z
@@ -34,3 +51,5 @@ export const priceHistoryImportSchema = z
   .min(1);
 
 export type MarketQuery = z.infer<typeof marketQuerySchema>;
+export type MarketComparisonQuery = z.infer<typeof marketComparisonQuerySchema>;
+export type MyPriceComparisonQuery = z.infer<typeof myPriceComparisonQuerySchema>;

@@ -1,10 +1,29 @@
 import { z } from 'zod';
 
 import { getFirebaseAdmin } from '../config/firebase';
-import { MARKET_UNITS, type PriceHistoryResponse, type PricePoint } from '../types/market';
-import type { MarketQuery } from '../validators/market';
+import type {
+  MarketComparisonResponse,
+  MyPriceComparisonResponse,
+  PriceHistoryResponse,
+  PricePoint,
+} from '../types/market';
+import type { Product } from '../types/product';
+import type { MarketComparisonQuery, MarketQuery } from '../validators/market';
+import {
+  buildMarketComparison,
+  buildMyPriceComparison,
+  normalizeMarketText,
+  type MarketplacePriceProduct,
+} from './marketComparison';
+import { parseStoredProduct, requireOwnedProduct } from './product';
 
 type TimestampLike = { toDate?: () => Date };
+
+/**
+ * A single-field date scan needs no composite index on real Firebase. The cap
+ * keeps the in-memory case-insensitive filtering and comparison bounded.
+ */
+const PRICE_HISTORY_SCAN_LIMIT = 1_000;
 
 const storedPriceSchema = z.object({
   id: z.string().min(1),
@@ -12,7 +31,7 @@ const storedPriceSchema = z.object({
   district: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   price: z.number().finite().positive(),
-  unit: z.enum(MARKET_UNITS),
+  unit: z.enum(['kg', 'gram', 'mon', 'ton']),
   source: z.string().min(1),
   createdAt: z.unknown(),
   updatedAt: z.unknown(),
@@ -32,6 +51,11 @@ function priceHistoryCollection() {
   return firestore.collection('priceHistory');
 }
 
+function productsCollection() {
+  const { firestore } = getFirebaseAdmin();
+  return firestore.collection('products');
+}
+
 function serializePrice(data: unknown): PricePoint | null {
   const parsed = storedPriceSchema.safeParse(data);
   if (!parsed.success) return null;
@@ -42,22 +66,84 @@ function serializePrice(data: unknown): PricePoint | null {
   };
 }
 
-export async function listPriceHistory(query: MarketQuery): Promise<PriceHistoryResponse> {
-  let firestoreQuery = priceHistoryCollection().orderBy('date', 'desc');
-  if (query.crop) firestoreQuery = firestoreQuery.where('crop', '==', query.crop);
-  if (query.district) firestoreQuery = firestoreQuery.where('district', '==', query.district);
-  if (query.from) firestoreQuery = firestoreQuery.where('date', '>=', query.from);
-  if (query.to) firestoreQuery = firestoreQuery.where('date', '<=', query.to);
+async function loadStoredObservations(): Promise<PricePoint[]> {
+  const snapshot = await priceHistoryCollection()
+    .orderBy('date', 'desc')
+    .limit(PRICE_HISTORY_SCAN_LIMIT)
+    .get();
 
-  const snapshot = await firestoreQuery.get();
-  const items = snapshot.docs
+  return snapshot.docs
     .map((document) => serializePrice({ ...document.data(), id: document.id }))
     .filter((item): item is PricePoint => item !== null);
+}
+
+function toMarketplaceProduct(product: Product): MarketplacePriceProduct {
+  return {
+    id: product.id,
+    sellerId: product.sellerId,
+    category: product.category,
+    price: product.price,
+    unit: product.unit,
+    stock: product.stock,
+    status: product.status,
+    deleted: product.deleted,
+  };
+}
+
+/**
+ * Uses one date-ordered scan and filters in memory. This avoids the fragile
+ * compound crop/district/date index and matches casing variations safely.
+ */
+export async function listPriceHistory(query: MarketQuery): Promise<PriceHistoryResponse> {
+  const observations = await loadStoredObservations();
+  const crop = query.crop ? normalizeMarketText(query.crop) : undefined;
+  const district = query.district ? normalizeMarketText(query.district) : undefined;
+
+  const filtered = observations.filter((observation) => {
+    if (crop && normalizeMarketText(observation.crop) !== crop) return false;
+    if (district && normalizeMarketText(observation.district) !== district) return false;
+    if (query.from && observation.date < query.from) return false;
+    if (query.to && observation.date > query.to) return false;
+    return true;
+  });
 
   return {
-    items: items.slice(query.offset, query.offset + query.limit),
-    total: items.length,
+    items: filtered.slice(query.offset, query.offset + query.limit),
+    total: filtered.length,
     limit: query.limit,
     offset: query.offset,
   };
+}
+
+export async function getMarketComparison(
+  query: MarketComparisonQuery,
+): Promise<MarketComparisonResponse> {
+  return buildMarketComparison(await loadStoredObservations(), {
+    crop: query.crop,
+    from: query.from,
+    to: query.to,
+  });
+}
+
+export async function getMyPriceComparison(
+  farmerId: string,
+  productId: string,
+): Promise<MyPriceComparisonResponse> {
+  const product = await requireOwnedProduct(farmerId, productId);
+  const [observations, productSnapshot] = await Promise.all([
+    loadStoredObservations(),
+    productsCollection().where('status', '==', 'active').get(),
+  ]);
+
+  const marketplaceProducts = productSnapshot.docs
+    .map((document) => parseStoredProduct(document.data()))
+    .filter((candidate) => !candidate.deleted && candidate.stock > 0)
+    .map(toMarketplaceProduct);
+
+  return buildMyPriceComparison({
+    farmerId,
+    product,
+    observations,
+    marketplaceProducts,
+  });
 }
