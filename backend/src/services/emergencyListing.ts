@@ -92,11 +92,10 @@ export async function getActiveEmergencyListingForProduct(
   productId: string,
   now = new Date(),
 ): Promise<EmergencyListing | null> {
-  const snapshot = await collection()
-    .where('productId', '==', productId)
-    .where('status', '==', 'active')
-    .limit(5)
-    .get();
+  // One equality filter only. Status/expiry are checked in memory because the
+  // marketplace calls this per product and a pending productId+status composite
+  // index must not turn a browse request into a 500 on real Firebase.
+  const snapshot = await collection().where('productId', '==', productId).get();
   for (const doc of snapshot.docs) {
     const listing = await persistNormalized(parseStored(doc.data()));
     if (listing.status === 'active' && new Date(listing.expiresAt).getTime() > now.getTime()) {
@@ -137,18 +136,16 @@ export async function createEmergencyListing(
   const discountedPrice = computeDiscountedPrice(product.price, input.discountPercent);
 
   await firestore.runTransaction(async (transaction) => {
+    // productId is a single-field equality query, so no composite index is
+    // required. Ownership/status are filtered in memory.
     const activeSnapshot = await transaction.get(
-      collection()
-        .where('farmerId', '==', farmerId)
-        .where('productId', '==', input.productId)
-        .where('status', '==', 'active')
-        .limit(1),
+      collection().where('productId', '==', input.productId),
     );
-    if (!activeSnapshot.empty) {
-      const existing = normalizeEmergencyListing(parseStored(activeSnapshot.docs[0].data()), now);
-      if (existing.status === 'active') {
-        throw new HttpError(409, 'EMERGENCY_LISTING_ACTIVE', 'An active emergency listing already exists for this product.');
-      }
+    const existing = activeSnapshot.docs
+      .map((doc) => normalizeEmergencyListing(parseStored(doc.data()), now))
+      .find((listing) => listing.farmerId === farmerId && listing.status === 'active');
+    if (existing) {
+      throw new HttpError(409, 'EMERGENCY_LISTING_ACTIVE', 'An active emergency listing already exists for this product.');
     }
     const ts = FieldValue.serverTimestamp();
     transaction.set(listingRef, {
@@ -182,9 +179,10 @@ export async function listFarmerEmergencyListings(
   farmerId: string,
   query: EmergencyListingQuery,
 ): Promise<EmergencyListingListResponse> {
-  const snapshot = await collection().where('farmerId', '==', farmerId).orderBy('createdAt', 'desc').get();
+  const snapshot = await collection().where('farmerId', '==', farmerId).get();
   const items = (await Promise.all(snapshot.docs.map((d) => persistNormalized(parseStored(d.data())))))
-    .filter((item) => (query.status ? item.status === query.status : true));
+    .filter((item) => (query.status ? item.status === query.status : true))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   return {
     items: items.slice(query.offset, query.offset + query.limit),
     total: items.length,
@@ -244,9 +242,10 @@ export async function listPublicEmergencyListings(
   query: EmergencyListingQuery,
 ): Promise<{ items: PublicEmergencyListing[]; total: number; limit: number; offset: number }> {
   const { firestore } = getFirebaseAdmin();
-  const snapshot = await collection().where('status', '==', 'active').orderBy('createdAt', 'desc').get();
+  const snapshot = await collection().where('status', '==', 'active').get();
   const active = (await Promise.all(snapshot.docs.map((d) => persistNormalized(parseStored(d.data())))))
-    .filter((item) => item.status === 'active');
+    .filter((item) => item.status === 'active')
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 
   const items = (await Promise.all(active.map(async (listing) => {
     const [productSnap, farmerSnap] = await Promise.all([

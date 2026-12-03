@@ -53,13 +53,12 @@ function serializeReview(data: unknown): Review {
 
 async function hasDeliveredOrder(buyerId: string, productId: string): Promise<boolean> {
   const { firestore } = getFirebaseAdmin();
-  const snapshot = await firestore
-    .collection('orders')
-    .where('buyerId', '==', buyerId)
-    .where('status', '==', 'delivered')
-    .get();
+  // Single equality query; status is checked in memory to avoid a
+  // buyerId+status composite index dependency on real Firebase.
+  const snapshot = await firestore.collection('orders').where('buyerId', '==', buyerId).get();
 
   return snapshot.docs.some((document) => {
+    if (document.get('status') !== 'delivered') return false;
     const items = document.get('items');
     return Array.isArray(items) && items.some((item) => item?.productId === productId);
   });
@@ -84,15 +83,16 @@ export async function getReviewEligibility(
 
 export async function listReviews(productId: string, query: ReviewQuery): Promise<ReviewListResponse> {
   const { firestore } = getFirebaseAdmin();
-  const base = firestore.collection('reviews').where('productId', '==', productId);
-  const [all, page] = await Promise.all([
-    base.get(),
-    base.orderBy('createdAt', 'desc').limit(query.limit).offset(query.offset).get(),
-  ]);
+  // One equality scan, then newest-first pagination in memory. This removes the
+  // productId+createdAt composite index dependency.
+  const snapshot = await firestore.collection('reviews').where('productId', '==', productId).get();
+  const reviews = snapshot.docs
+    .map((document) => serializeReview(document.data()))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 
   return {
-    items: page.docs.map((document) => serializeReview(document.data())),
-    total: all.size,
+    items: reviews.slice(query.offset, query.offset + query.limit),
+    total: reviews.length,
     limit: query.limit,
     offset: query.offset,
   };

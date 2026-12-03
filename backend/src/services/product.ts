@@ -25,6 +25,11 @@ import { getFarmerReputation } from './reputation';
 
 type TimestampLike = { toDate?: () => Date };
 
+/**
+ * Read-time schema. Older/partial documents are still valid products, so fields
+ * that predate the current create form (or were omitted by a migration) fall
+ * back to safe defaults instead of failing the whole marketplace response.
+ */
 const storedProductSchema = z.object({
   id: z.string().min(1),
   sellerId: z.string().min(1),
@@ -35,22 +40,24 @@ const storedProductSchema = z.object({
   unit: z.enum(['kg', 'gram', 'mon', 'ton']),
   stock: z.number().int().min(0),
   lowStockThreshold: z.number().int().min(0).default(5),
-  minOrderQty: z.number().int().positive(),
-  harvestDate: z.string(),
-  harvestInfo: z.object({ district: z.string(), variety: z.string() }),
-  images: z.array(z.string()).max(5).default([]),
+  minOrderQty: z.number().int().positive().default(1),
+  harvestDate: z.string().default(''),
+  harvestInfo: z
+    .object({ district: z.string().default(''), variety: z.string().default('') })
+    .default({ district: '', variety: '' }),
+  images: z.array(z.string()).default([]),
   status: z.enum(['draft', 'active', 'out_of_stock']),
   ratingSummary: z
     .object({ average: z.number(), count: z.number().int().min(0) })
     .default({ average: 0, count: 0 }),
   deleted: z.boolean().default(false),
   deletedAt: z.string().optional(),
-  createdAt: z.unknown(),
-  updatedAt: z.unknown(),
+  createdAt: z.unknown().optional(),
+  updatedAt: z.unknown().optional(),
 });
 
 function toIsoString(value: unknown): string {
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string' && value.trim()) return value;
   if (value && typeof value === 'object') {
     const timestamp = value as TimestampLike;
     if (typeof timestamp.toDate === 'function') return timestamp.toDate().toISOString();
@@ -58,12 +65,20 @@ function toIsoString(value: unknown): string {
   throw new Error('Product timestamp is missing or invalid');
 }
 
+function toStoredIsoString(value: unknown): string {
+  try {
+    return toIsoString(value);
+  } catch {
+    return new Date(0).toISOString();
+  }
+}
+
 export function parseStoredProduct(data: unknown): Product {
   const raw = storedProductSchema.parse(data);
   return {
     ...raw,
-    createdAt: toIsoString(raw.createdAt),
-    updatedAt: toIsoString(raw.updatedAt),
+    createdAt: toStoredIsoString(raw.createdAt),
+    updatedAt: toStoredIsoString(raw.updatedAt),
   };
 }
 
@@ -142,27 +157,23 @@ export async function requireOwnedProduct(sellerId: string, productId: string): 
 }
 
 export async function listProducts(sellerId: string, query: ProductQuery): Promise<ProductListResponse> {
-  const collection = productsCollection();
-  // Status is filtered in memory: farmers have a small product set, search and
-  // pagination are already in-memory, and this avoids a fragile extra Firestore
-  // composite index on real Firebase (sellerId+deleted+status+createdAt).
-  const firestoreQuery = collection
-    .where('sellerId', '==', sellerId)
-    .where('deleted', '==', false)
-    .orderBy('createdAt', 'desc');
-
-  const snapshot = await firestoreQuery.get();
+  // One single-field equality query, then filter/sort in memory. Farmers have a
+  // small product set, and this avoids any fragile composite index on real
+  // Firebase (sellerId+deleted+status+createdAt) when indexes are pending.
+  const snapshot = await productsCollection().where('sellerId', '==', sellerId).get();
   const needle = query.search?.toLocaleLowerCase();
   const products = snapshot.docs
     .map((document) => parseStoredProduct(document.data()))
     .filter((product) => {
+      if (product.deleted) return false;
       if (query.status && product.status !== query.status) return false;
       if (!needle) return true;
       return [product.name.bn, product.name.en, product.category, product.harvestInfo.variety]
         .join(' ')
         .toLocaleLowerCase()
         .includes(needle);
-    });
+    })
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 
   return {
     items: products.slice(query.offset, query.offset + query.limit),
@@ -173,11 +184,12 @@ export async function listProducts(sellerId: string, query: ProductQuery): Promi
 }
 
 export async function getProductStats(sellerId: string): Promise<ProductStatsResponse> {
-  const snapshot = await productsCollection()
-    .where('sellerId', '==', sellerId)
-    .where('deleted', '==', false)
-    .get();
-  const products = snapshot.docs.map((document) => parseStoredProduct(document.data()));
+  // Single equality only; deleted is filtered in memory to avoid a composite
+  // index dependency on real Firebase.
+  const snapshot = await productsCollection().where('sellerId', '==', sellerId).get();
+  const products = snapshot.docs
+    .map((document) => parseStoredProduct(document.data()))
+    .filter((product) => !product.deleted);
 
   return {
     total: products.length,

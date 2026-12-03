@@ -287,13 +287,13 @@ export async function requireVisibleOrder(
 }
 
 export async function listFarmerOrders(sellerId: string, query: OrderQuery): Promise<OrderListResponse> {
-  let firestoreQuery = ordersCollection()
-    .where('sellerIds', 'array-contains', sellerId)
-    .orderBy('createdAt', 'desc');
-  if (query.status) firestoreQuery = firestoreQuery.where('status', '==', query.status);
-
-  const snapshot = await firestoreQuery.get();
-  const orders = snapshot.docs.map((document) => serializeOrder(document.data()));
+  // Single array-contains query; status/date are applied in memory so the list
+  // never depends on a pending sellerIds+status+createdAt composite index.
+  const snapshot = await ordersCollection().where('sellerIds', 'array-contains', sellerId).get();
+  const orders = snapshot.docs
+    .map((document) => serializeOrder(document.data()))
+    .filter((order) => (query.status ? order.status === query.status : true))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   return {
     items: orders.slice(query.offset, query.offset + query.limit),
     total: orders.length,
@@ -303,13 +303,13 @@ export async function listFarmerOrders(sellerId: string, query: OrderQuery): Pro
 }
 
 export async function listBuyerOrders(buyerId: string, query: OrderQuery): Promise<OrderListResponse> {
-  let firestoreQuery = ordersCollection()
-    .where('buyerId', '==', buyerId)
-    .orderBy('createdAt', 'desc');
-  if (query.status) firestoreQuery = firestoreQuery.where('status', '==', query.status);
-
-  const snapshot = await firestoreQuery.get();
-  const orders = snapshot.docs.map((document) => serializeOrder(document.data()));
+  // Single equality query; status/date are applied in memory so "My orders"
+  // keeps working when the buyerId+status+createdAt index is pending.
+  const snapshot = await ordersCollection().where('buyerId', '==', buyerId).get();
+  const orders = snapshot.docs
+    .map((document) => serializeOrder(document.data()))
+    .filter((order) => (query.status ? order.status === query.status : true))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   return {
     items: orders.slice(query.offset, query.offset + query.limit),
     total: orders.length,
@@ -401,11 +401,7 @@ export async function createOrderCheckout(
       }
 
       const listingSnap = await transaction.get(
-        firestore
-          .collection('emergencyListings')
-          .where('productId', '==', product.id)
-          .where('status', '==', 'active')
-          .limit(5),
+        firestore.collection('emergencyListings').where('productId', '==', product.id),
       );
       let emergency = null as ReturnType<typeof normalizeEmergencyListing> | null;
       for (const doc of listingSnap.docs) {

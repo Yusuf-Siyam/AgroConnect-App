@@ -21,6 +21,7 @@ export const PRODUCT_CATEGORIES: readonly Category[] = [
   { id: 'egg', name: { bn: 'ডিম', en: 'Egg' } },
   { id: 'dairy', name: { bn: 'দুগ্ধ', en: 'Dairy' } },
   { id: 'herb', name: { bn: 'ভেষজ', en: 'Herb' } },
+  { id: 'seeds', name: { bn: 'বীজ', en: 'Seeds' } },
   { id: 'flower', name: { bn: 'ফুল', en: 'Flower' } },
   { id: 'fodder', name: { bn: 'পশুখাদ্য', en: 'Fodder' } },
   { id: 'other', name: { bn: 'অন্যান্য', en: 'Other' } },

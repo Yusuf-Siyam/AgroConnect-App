@@ -19,24 +19,41 @@ export function listCategories(): CategoryResponse {
 }
 
 /**
- * Buyer-facing marketplace. Only active, non-deleted products are queried and
- * zero-stock listings are always hidden. `inStock` is accepted for filter
- * compatibility but cannot expose hidden products.
+ * Buyer-facing marketplace. Only active products are queried; deleted,
+ * zero-stock and out-of-stock products remain hidden. A single-field equality
+ * query is used because the result set is already filtered, sorted and
+ * paginated in memory. This keeps the endpoint working when a production
+ * composite index is still building or has drifted out of sync.
  */
 export async function listMarketplaceProducts(query: MarketplaceQuery): Promise<ProductListResponse> {
-  const snapshot = await productsCollection()
-    .where('deleted', '==', false)
-    .where('status', '==', 'active')
-    .orderBy('createdAt', 'desc')
-    .get();
+  const snapshot = await productsCollection().where('status', '==', 'active').get();
 
   const needle = query.search?.toLocaleLowerCase();
   const districtNeedle = query.district?.toLocaleLowerCase();
 
+  const candidates = snapshot.docs
+    .map((document) => parseStoredProduct(document.data()))
+    .filter((product) => {
+      if (product.deleted) return false;
+      if (query.inStock !== false && product.stock <= 0) return false;
+      if (query.category && product.category !== query.category) return false;
+      if (query.unit && product.unit !== query.unit) return false;
+      if (
+        districtNeedle &&
+        !product.harvestInfo.district.toLocaleLowerCase().includes(districtNeedle)
+      ) {
+        return false;
+      }
+      if (!needle) return true;
+      return [product.name.bn, product.name.en, product.category, product.harvestInfo.variety]
+        .join(' ')
+        .toLocaleLowerCase()
+        .includes(needle);
+    });
+
   const products = (
     await Promise.all(
-      snapshot.docs.map(async (document) => {
-        const product = parseStoredProduct(document.data());
+      candidates.map(async (product) => {
         const listing = await getActiveEmergencyListingForProduct(product.id);
         const effective = getEffectiveProductPrice(product, listing);
         return {
@@ -55,28 +72,17 @@ export async function listMarketplaceProducts(query: MarketplaceQuery): Promise<
       }),
     )
   ).filter((product) => {
-    if (query.inStock !== false && product.stock <= 0) return false;
-    if (query.category && product.category !== query.category) return false;
-    if (query.unit && product.unit !== query.unit) return false;
     if (query.minPrice !== undefined && product.price < query.minPrice) return false;
     if (query.maxPrice !== undefined && product.price > query.maxPrice) return false;
-    if (
-      districtNeedle &&
-      !product.harvestInfo.district.toLocaleLowerCase().includes(districtNeedle)
-    ) {
-      return false;
-    }
-    if (!needle) return true;
-    return [product.name.bn, product.name.en, product.category, product.harvestInfo.variety]
-      .join(' ')
-      .toLocaleLowerCase()
-      .includes(needle);
+    return true;
   });
 
   if (query.sort === 'price_asc') {
     products.sort((left, right) => left.price - right.price);
   } else if (query.sort === 'price_desc') {
     products.sort((left, right) => right.price - left.price);
+  } else {
+    products.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   }
 
   return {
@@ -108,17 +114,18 @@ export async function getPublicFarmerProfile(farmerId: string): Promise<FarmerPr
         : 0,
   };
 
-  const activeProducts = await productsCollection()
-    .where('sellerId', '==', farmerId)
-    .where('deleted', '==', false)
-    .where('status', '==', 'active')
-    .get();
+  // Single equality only; active/deleted are filtered in memory so a pending
+  // sellerId+deleted+status composite index cannot break the profile endpoint.
+  const activeProducts = await productsCollection().where('sellerId', '==', farmerId).get();
+  const productCount = activeProducts.docs.filter(
+    (document) => document.get('deleted') !== true && document.get('status') === 'active',
+  ).length;
 
   const profile: FarmerProfile = {
     id: farmerId,
     displayName: typeof data.displayName === 'string' ? data.displayName : '',
     ratingSummary,
-    productCount: activeProducts.size,
+    productCount,
     reputation: await getFarmerReputation(farmerId),
   };
 

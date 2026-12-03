@@ -422,4 +422,136 @@ describe('Buyer contract emulator verification', () => {
       getDoc(doc(otherBuyer.firestore, 'groupPurchases', group.id, 'participants', buyer.uid)),
     );
   });
+
+  it('serves a partial legacy seeds product through browse, detail, cart, checkout and my orders', async () => {
+    const scope = randomUUID().slice(0, 8);
+    const productId = randomUUID();
+    const now = new Date().toISOString();
+
+    // Reproduce an older/partial product: no harvestDate, harvestInfo,
+    // minOrderQty, lowStockThreshold, images or ratingSummary. The farmer also
+    // has no reputation document and the product has no emergency listing.
+    await admin.firestore.collection('farmerReputation').doc(farmer.uid).delete();
+    await admin.firestore.collection('products').doc(productId).set({
+      id: productId,
+      sellerId: farmer.uid,
+      name: { bn: `বীজ ${scope}`, en: `LegacySeeds${scope}` },
+      category: 'seeds',
+      description: { bn: 'পুরোনো বীজ', en: 'Legacy seeds' },
+      price: 80,
+      unit: 'kg',
+      stock: 5,
+      status: 'active',
+      deleted: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const listRes = await fetchAs(
+      `/api/marketplace/products?category=seeds&search=LegacySeeds${scope}`,
+      buyer.token,
+    );
+    assert.equal(listRes.status, 200, await listRes.clone().text());
+    const list = await listRes.json() as {
+      total: number;
+      items: Array<{
+        id: string;
+        category: string;
+        harvestDate: string;
+        harvestInfo: { district: string; variety: string };
+        minOrderQty: number;
+        images: string[];
+        deleted: boolean;
+      }>;
+    };
+    assert.equal(list.total, 1);
+    const listed = list.items[0]!;
+    assert.equal(listed.id, productId);
+    assert.equal(listed.category, 'seeds');
+    assert.equal(listed.harvestDate, '');
+    assert.deepEqual(listed.harvestInfo, { district: '', variety: '' });
+    assert.equal(listed.minOrderQty, 1);
+    assert.deepEqual(listed.images, []);
+    assert.equal(listed.deleted, false);
+
+    const detailRes = await fetchAs(`/api/marketplace/products/${productId}`, buyer.token);
+    assert.equal(detailRes.status, 200, await detailRes.clone().text());
+    const detail = await detailRes.json() as {
+      harvestDate: string;
+      minOrderQty: number;
+      images: string[];
+      reputation: { farmerId: string; score: number | null; isNew: boolean };
+    };
+    assert.equal(detail.harvestDate, '');
+    assert.equal(detail.minOrderQty, 1);
+    assert.deepEqual(detail.images, []);
+    assert.equal(detail.reputation.farmerId, farmer.uid);
+    assert.equal(detail.reputation.isNew, true);
+    assert.equal(detail.reputation.score, null);
+
+    const addRes = await fetchAs('/api/cart/items', buyer.token, {
+      method: 'POST',
+      body: JSON.stringify({ productId, quantity: 1 }),
+    });
+    assert.equal(addRes.status, 201, await addRes.clone().text());
+
+    const cartRes = await fetchAs('/api/cart', buyer.token);
+    assert.equal(cartRes.status, 200, await cartRes.clone().text());
+    const cart = await cartRes.json() as {
+      items: Array<{
+        productId: string;
+        unitPrice: number;
+        baseUnitPrice: number;
+        priceSource: string;
+        available: boolean;
+      }>;
+    };
+    const cartItem = cart.items.find((item) => item.productId === productId);
+    assert.equal(cartItem?.unitPrice, 80);
+    assert.equal(cartItem?.baseUnitPrice, 80);
+    assert.equal(cartItem?.priceSource, 'base');
+    assert.equal(cartItem?.available, true);
+
+    const checkoutRes = await fetchAs('/api/orders', buyer.token, {
+      method: 'POST',
+      body: JSON.stringify({
+        checkoutId: randomUUID(),
+        deliveryAddress: {
+          addressLine: '12 Farm Road, Mirpur',
+          district: 'Dhaka',
+          phoneNumber: '+8801700000000',
+        },
+      }),
+    });
+    assert.equal(checkoutRes.status, 201, await checkoutRes.clone().text());
+    const checkout = await checkoutRes.json() as {
+      orders: Array<{
+        id: string;
+        totalAmount: number;
+        deliveryFee: number | null;
+        items: Array<{ productId: string; unitPrice: number; priceSource: string }>;
+      }>;
+    };
+    assert.equal(checkout.orders.length, 1);
+    const order = checkout.orders[0]!;
+    assert.equal(order.totalAmount, 80);
+    assert.equal(order.deliveryFee, null);
+    assert.equal(order.items[0]?.unitPrice, 80);
+    assert.equal(order.items[0]?.priceSource, 'base');
+
+    const mineRes = await fetchAs('/api/orders/mine', buyer.token);
+    assert.equal(mineRes.status, 200, await mineRes.clone().text());
+    const mine = await mineRes.json() as { items: Array<{ id: string }> };
+    assert.ok(mine.items.some((entry) => entry.id === order.id));
+
+    const pendingRes = await fetchAs('/api/orders/mine?status=pending', buyer.token);
+    assert.equal(pendingRes.status, 200, await pendingRes.clone().text());
+    const pending = await pendingRes.json() as { items: Array<{ id: string; status: string }> };
+    assert.ok(pending.items.some((entry) => entry.id === order.id && entry.status === 'pending'));
+
+    const orderRes = await fetchAs(`/api/orders/${order.id}`, buyer.token);
+    assert.equal(orderRes.status, 200, await orderRes.clone().text());
+    const orderDetail = await orderRes.json() as { deliveryFee: number | null };
+    assert.equal(orderDetail.deliveryFee, null);
+  });
 });

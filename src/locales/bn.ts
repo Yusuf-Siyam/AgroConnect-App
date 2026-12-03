@@ -382,6 +382,7 @@ export const bn: Record<TranslationKey, string> = {
   'category.egg': 'ডিম',
   'category.dairy': 'দুগ্ধ',
   'category.herb': 'ভেষজ',
+  'category.seeds': 'বীজ',
   'category.flower': 'ফুল',
   'category.fodder': 'পশুখাদ্য',
   'category.other': 'অন্যান্য',

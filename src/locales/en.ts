@@ -380,6 +380,7 @@ export const en = {
   'category.egg': 'Egg',
   'category.dairy': 'Dairy',
   'category.herb': 'Herb',
+  'category.seeds': 'Seeds',
   'category.flower': 'Flower',
   'category.fodder': 'Fodder',
   'category.other': 'Other',
