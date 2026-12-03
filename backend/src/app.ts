@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 
+import { isCorsOriginAllowed } from './config/cors';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { setPushProvider } from './services/notifications';
@@ -48,7 +49,13 @@ export function createApp(options: AppOptions = {}) {
     String(req.headers['content-type'] ?? '').toLowerCase().includes('application/json');
 
   app.disable('x-powered-by');
-  app.use(cors({ origin: env.corsOrigins.length > 0 ? env.corsOrigins : false }));
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        callback(null, isCorsOriginAllowed(origin, env.nodeEnv, env.corsOrigins));
+      },
+    }),
+  );
   // Diagnosis images travel once as base64 JSON; other JSON bodies stay at 1 MB.
   app.use(
     express.json({

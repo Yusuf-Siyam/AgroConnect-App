@@ -266,6 +266,104 @@ describe('Phase 05A product emulator verification', () => {
     assert.equal(afterDelete.status, 404);
   });
 
+  it('filters products by status including active and combined status+search', async () => {
+    const activeId = randomUUID();
+    const outOfStockId = randomUUID();
+    const draftSearchId = randomUUID();
+
+    const active = await fetchAs('/api/products', farmer.token, {
+      method: 'POST',
+      body: JSON.stringify(
+        productPayload({
+          id: activeId,
+          name: { bn: 'আমান ধান', en: 'Aman Paddy' },
+          status: 'active',
+          stock: 12,
+          images: [ownedImageUrl(farmer.uid, activeId)],
+        }),
+      ),
+    });
+    assert.equal(active.status, 201, await active.clone().text());
+
+    const outOfStock = await fetchAs('/api/products', farmer.token, {
+      method: 'POST',
+      body: JSON.stringify(
+        productPayload({
+          id: outOfStockId,
+          name: { bn: 'টমেটো', en: 'Tomato' },
+          status: 'active',
+          stock: 0,
+          images: [ownedImageUrl(farmer.uid, outOfStockId)],
+        }),
+      ),
+    });
+    assert.equal(outOfStock.status, 201, await outOfStock.clone().text());
+
+    const draft = await fetchAs('/api/products', farmer.token, {
+      method: 'POST',
+      body: JSON.stringify(
+        productPayload({
+          id: draftSearchId,
+          name: { bn: 'আলু খসড়া', en: 'Draft Potato' },
+          status: 'draft',
+          images: [],
+        }),
+      ),
+    });
+    assert.equal(draft.status, 201, await draft.clone().text());
+
+    const activeList = await fetchAs('/api/products?status=active&limit=50&offset=0', farmer.token);
+    assert.equal(activeList.status, 200, await activeList.clone().text());
+    const activeBody = (await activeList.json()) as { items: Array<{ id: string; status: string }> };
+    assert.ok(activeBody.items.some((item) => item.id === activeId));
+    assert.ok(activeBody.items.every((item) => item.status === 'active'));
+
+    const draftList = await fetchAs('/api/products?status=draft&limit=50&offset=0', farmer.token);
+    assert.equal(draftList.status, 200, await draftList.clone().text());
+    const draftBody = (await draftList.json()) as { items: Array<{ id: string; status: string }> };
+    assert.ok(draftBody.items.some((item) => item.id === draftSearchId));
+    assert.ok(draftBody.items.every((item) => item.status === 'draft'));
+
+    const outList = await fetchAs('/api/products?status=out_of_stock&limit=50&offset=0', farmer.token);
+    assert.equal(outList.status, 200, await outList.clone().text());
+    const outBody = (await outList.json()) as { items: Array<{ id: string; status: string }> };
+    assert.ok(outBody.items.some((item) => item.id === outOfStockId));
+    assert.ok(outBody.items.every((item) => item.status === 'out_of_stock'));
+
+    const combined = await fetchAs('/api/products?status=active&search=aman&limit=20&offset=0', farmer.token);
+    assert.equal(combined.status, 200, await combined.clone().text());
+    const combinedBody = (await combined.json()) as { items: Array<{ id: string; status: string }>; total: number };
+    assert.equal(combinedBody.total, 1);
+    assert.equal(combinedBody.items[0]?.id, activeId);
+    assert.equal(combinedBody.items[0]?.status, 'active');
+  });
+
+  it('loads farm overview stats and the active product list', async () => {
+    const stats = await fetchAs('/api/products/stats', farmer.token);
+    assert.equal(stats.status, 200, await stats.clone().text());
+    const statsBody = (await stats.json()) as {
+      total: number;
+      draft: number;
+      active: number;
+      outOfStock: number;
+      lowStock: number;
+    };
+    assert.ok(statsBody.total >= 1);
+    assert.ok(statsBody.active >= 1);
+    assert.equal(typeof statsBody.draft, 'number');
+    assert.equal(typeof statsBody.outOfStock, 'number');
+    assert.equal(typeof statsBody.lowStock, 'number');
+
+    const active = await fetchAs('/api/products?status=active&limit=50&offset=0', farmer.token);
+    assert.equal(active.status, 200, await active.clone().text());
+    const activeBody = (await active.json()) as {
+      items: Array<{ status: string }>;
+      total: number;
+    };
+    assert.ok(activeBody.total >= 1);
+    assert.ok(activeBody.items.every((item) => item.status === 'active'));
+  });
+
   it('applies Firestore product rules: signed-in active reads, backend-only writes', async () => {
     const activeId = randomUUID();
     const created = await fetchAs('/api/products', farmer.token, {

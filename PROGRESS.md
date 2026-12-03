@@ -1470,3 +1470,49 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 
 `git diff --check` is clean. All six gates passed before commit 7 was created. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
 
+## Scoped fix - Farmer products status filter and market query safety
+
+- **Root cause (products status filter 500):** `backend/src/services/product.ts` `listProducts` applied `status` as a Firestore `where` on top of `sellerId + deleted + createdAt desc`, requiring a fragile composite index on real Firebase and returning `FAILED_PRECONDITION` when missing/mismatched. The same function already fetched the farmer's non-deleted products and performed in-memory search/pagination, so the extra Firestore status filter was unnecessary for the small farmer-owned dataset.
+- **Fix:** removed Firestore status filter from `listProducts`; status is now filtered in memory after parsing, alongside existing search filtering. `All statuses`, `Draft`, `Active`, `Out of stock`, and `search` now work against the existing `sellerId + deleted + createdAt` query shape. No new client query/index added; existing indexes in `firebase/firestore.indexes.json` remain compatible.
+- **Error logging:** `backend/src/middleware/error.ts` now logs non-secret unhandled Firestore/query error metadata (`method`, `path`, `errorCode`, `details`, `message`) for debugging `FAILED_PRECONDITION`/index issues without leaking secrets.
+- **Market safety check:** inspected `backend/src/routes/market.ts`, `backend/src/services/market.ts`, `backend/src/validators/market.ts`, `src/app/farmer/market/index.tsx`, and `firebase/firestore.indexes.json`. Market queries use equality filters plus `date desc` ordering; indexes cover crop/district/date combinations. No fake/seeded/hardcoded market prices added; UI still shows "No data yet" from stored `priceHistory` only. `npm run market:import -- <file.json>` remains documented and implemented by `backend/src/scripts/import-market-prices.ts`.
+- **Tests added:** `backend/tests/phase05A.emulator.test.ts` covers `GET /api/products` with `status=active`, `status=draft`, `status=out_of_stock`, and combined `status=active&search=aman`. `backend/tests/phase05B.emulator.test.ts` market test expanded to cover empty crop filter, no-filter list, crop-only, district-only, and crop+district filtered behavior; validation still rejects bad dates.
+
+### Scoped fix verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Backend typecheck | `cd backend && npm run typecheck` | PASS (via `node_modules/.bin/tsc -p backend/tsconfig.json --noEmit` from repo root due WSL backend tsx binary mismatch; no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Mobile tests | `npm run test:mobile` | PASS — 183 tests / 37 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 67 tests / 16 suites, 0 failures. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 143 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+
+`git diff --check` is clean after fix. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
+
+## Scoped fix - Expo web CORS on shifted ports and Farm overview reachability
+
+- **Root cause (Farm overview "service unreachable"):** the backend CORS middleware used only the static `CORS_ORIGINS` list. After Expo web moved from port 8081 to 8082, the browser preflight from `http://localhost:8082` was rejected, Axios received no response, and `toApiError()` mapped the failure to `NETWORK_ERROR`, which renders as the localized `error.network` message ("The service is unreachable..."). The Farm overview was the first screen opened, so its stats/harvest queries exposed the failure immediately.
+- **CORS fix:** added `backend/src/config/cors.ts` with one shared `isCorsOriginAllowed()` policy. Production still accepts only the exact origins listed in `CORS_ORIGINS`. Outside production it additionally accepts `http://localhost:<port>` and `http://127.0.0.1:<port>` on any port, so Expo web can move to 8082 (or another local port) without an env edit. Requests without an `Origin` header (mobile apps, curl) continue to pass; non-local development origins remain rejected. `backend/src/app.ts` now uses this policy through the `cors` origin callback, with no production allowlist weakening.
+- **Compiled backend:** `backend/dist` was rebuilt from the current source after the fix. A compiled `npm start` smoke test returned `Access-Control-Allow-Origin: http://localhost:8082` for development `/api/health`, returned no allow-origin header for an unlisted origin in production mode, and returned the allow-origin header for the configured production origin. `backend/dist` remains generated/ignored and must be rebuilt after source changes; `RUN.md` now calls that out.
+- **Endpoint verification:** the emulator suite confirms `GET /api/products/stats` and `GET /api/products?status=active` both return 200 with the expected shapes and no runtime/query error. The earlier product status filter fix and market query safety remain intact.
+- **Mobile client check:** `src/services/api.ts`, `src/config/env.ts`, the Farm overview screen, and `src/features/farmer/errorMessages.ts` were inspected. Token attachment, request URLs, response parsing, and the `NETWORK_ERROR` -> `error.network` mapping are unchanged; CORS was the reachability root cause, not a client regression. No UI text or localization keys changed.
+- **Tests added:** `backend/src/config/cors.test.ts` has four tests covering development HTTP responses for `localhost:8082` and `127.0.0.1:8082`, the authenticated-request preflight, production allowlist-only behavior, and local-origin-only development behavior. `backend/tests/phase05A.emulator.test.ts` adds a farm-overview scenario that loads product stats and the active product list. The CORS test file is registered in the backend `test` script.
+- **Docs:** `RUN.md` documents development CORS behavior, the Expo 8082 troubleshooting path, and stale `backend/dist`; `backend/.env.example` explains that production uses the allowlist only while development accepts local ports automatically.
+
+### Scoped fix verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Backend typecheck | `node_modules/.bin/tsc -p backend/tsconfig.json --noEmit --pretty false` | PASS (no diagnostics). The direct `cd backend && npm run typecheck` entry point is unavailable in WSL because the backend TypeScript 7 install lacks `@typescript/typescript-linux-x64`; the root compiler checks the same backend sources. |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Mobile tests | `npm run test:mobile` | PASS — 183 tests / 37 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 71 tests / 17 suites, 0 failures. |
+| Compiled backend build | `node_modules/.bin/tsc -p backend/tsconfig.json --pretty false` | PASS — `backend/dist/app.js` and `backend/dist/config/cors.js` rebuilt. Development/production CORS smoke checks passed against the compiled server. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 145 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. Phase 05A is 6/6. |
+
+`git diff --check` is clean after the fix. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.

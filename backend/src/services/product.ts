@@ -143,19 +143,20 @@ export async function requireOwnedProduct(sellerId: string, productId: string): 
 
 export async function listProducts(sellerId: string, query: ProductQuery): Promise<ProductListResponse> {
   const collection = productsCollection();
-  let firestoreQuery = collection
+  // Status is filtered in memory: farmers have a small product set, search and
+  // pagination are already in-memory, and this avoids a fragile extra Firestore
+  // composite index on real Firebase (sellerId+deleted+status+createdAt).
+  const firestoreQuery = collection
     .where('sellerId', '==', sellerId)
     .where('deleted', '==', false)
     .orderBy('createdAt', 'desc');
-  if (query.status) {
-    firestoreQuery = firestoreQuery.where('status', '==', query.status);
-  }
 
   const snapshot = await firestoreQuery.get();
   const needle = query.search?.toLocaleLowerCase();
   const products = snapshot.docs
     .map((document) => parseStoredProduct(document.data()))
     .filter((product) => {
+      if (query.status && product.status !== query.status) return false;
       if (!needle) return true;
       return [product.name.bn, product.name.en, product.category, product.harvestInfo.variety]
         .join(' ')

@@ -89,6 +89,8 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
 
 Leave the AI values empty for emulator-only testing. Service-account credentials are not required in emulator mode.
 
+In development, the backend accepts `http://localhost:<port>` and `http://127.0.0.1:<port>` on **any** port in addition to `CORS_ORIGINS`, so Expo web can move from 8081 to 8082 when a port is busy without editing `backend\.env`. Production still accepts only the exact origins listed in `CORS_ORIGINS`.
+
 ### AI configuration (Phase 09 and unverified AI photo suggestions)
 
 Add these to `backend\.env` only when the owner has real credentials. Never put a key in `.env` for the mobile app (`EXPO_PUBLIC_*`) or commit either `.env` file:
@@ -173,6 +175,8 @@ Wait until the CLI reports that all emulators are ready. Auth is on `127.0.0.1:9
 Set-Location 'E:\13 Trimester\AgroApp\backend'
 npm run dev
 ```
+
+`npm run dev` runs `backend/src` directly through `tsx watch`, so source edits restart the API. If you use `npm start` instead, it runs `backend/dist/server.js`; rebuild it after every backend source change (`cd backend`, `npm run build`, then `npm start`) or the old API behavior can persist. `backend/dist` is generated and must not be committed.
 
 **Terminal 3 — Expo, then press `w`:**
 
@@ -401,7 +405,7 @@ All steps below use the local emulators. Chat/message/notification writes are pe
 | `java is not recognized`, `JAVA_HOME is not defined correctly`, or `UnsupportedClassVersionError` | Install Java 21+, then run the `JAVA_HOME`/`PATH` commands from section 1 in that terminal. |
 | `EADDRINUSE` on 8080, 9099, 9199, 4004 or 4000 | Stop the duplicate emulator/backend process (including a persistent `npm run emulators:persist` session before `npm run test:emulators`). Inspect with `Get-NetTCPConnection -LocalPort 8080,9099,9199,4004,4000 -State Listen`, then stop the identified PID. |
 | `curl` returns a PowerShell formatting error or wrong result | Use `curl.exe` exactly as shown. |
-| Web shows `Network request failed` or a CORS error | Confirm the backend is running, `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:4000`, and `CORS_ORIGINS` includes the Expo web origin printed by `npm start`. Reload the web app. |
+| Web shows `Network request failed` or a CORS error (for example after Expo moves to `http://localhost:8082`) | Confirm the backend is running and `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:4000`. In development the backend automatically allows `http://localhost:<port>` and `http://127.0.0.1:<port>` on any port, so `CORS_ORIGINS` does not need an 8082 entry. Production accepts only the exact `CORS_ORIGINS` allowlist. If you run the compiled backend with `npm start`, rebuild `backend/dist` (`cd backend`, `npm run build`) and restart it after source changes; otherwise use `npm run dev`. Reload the web app. |
 | Android emulator cannot reach the API | Set `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:4000` and restart Expo. Do not use `127.0.0.1` from inside the Android emulator. Firebase emulator hosts are selected automatically. |
 | Physical phone cannot reach the API or emulators | Use the PC's LAN IP everywhere, bind emulator hosts to `0.0.0.0`, and keep the phone on the same trusted network. |
 | Firebase `auth/configuration-not-found` or invalid API key | Use the exact demo values in section 3 and `EXPO_PUBLIC_USE_EMULATOR=true`; the Firebase emulator accepts the fake API key. |

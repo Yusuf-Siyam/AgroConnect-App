@@ -380,7 +380,7 @@ export async function createOrderCheckout(
     const validatedItems: Array<{
       item: StoredCartItem;
       product: ReturnType<typeof parseStoredProduct>;
-      pricing: ReturnType<typeof getEffectiveProductPrice>;
+      pricing: ReturnType<typeof getEffectiveProductPriceForQuantity>;
     }> = [];
     for (const item of cart.items) {
       const product = products.get(item.productId)!;

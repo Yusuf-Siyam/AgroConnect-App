@@ -456,13 +456,14 @@ describe('Phase 05B emulator verification', () => {
     assert.equal(summary.last7Days.revenue, 150);
   });
 
-  it('reads only stored market history and validates market queries', async () => {
+  it('reads only stored market history and validates market queries (empty + filtered)', async () => {
     const crop = `Crop-${randomUUID()}`;
     const district = 'Dhaka';
 
     const empty = await fetchAs(`/api/market?crop=${encodeURIComponent(crop)}`, farmer.token);
     assert.equal(empty.status, 200);
-    assert.equal(((await empty.json()) as { total: number }).total, 0);
+    assert.equal(((await empty.json()) as { total: number; items: unknown[] }).total, 0);
+    assert.deepEqual(((await (await fetchAs(`/api/market?crop=${encodeURIComponent(crop)}`, farmer.token)).json()) as { items: unknown[] }).items, []);
 
     const badDate = await fetchAs('/api/market?from=20-11-2026', farmer.token);
     assert.equal(badDate.status, 400);
@@ -491,6 +492,22 @@ describe('Phase 05B emulator verification', () => {
     assert.equal(result.total, 1);
     assert.equal(result.items[0]?.price, 42);
     assert.equal(result.items[0]?.source, 'District market office observation');
+
+    const noFilter = await fetchAs('/api/market', farmer.token);
+    assert.equal(noFilter.status, 200);
+    const noFilterBody = (await noFilter.json()) as { items: unknown[]; total: number };
+    assert.ok(Array.isArray(noFilterBody.items));
+    assert.ok(noFilterBody.total >= 1);
+
+    const cropOnly = await fetchAs(`/api/market?crop=${encodeURIComponent(crop)}`, farmer.token);
+    assert.equal(cropOnly.status, 200);
+    const cropBody = (await cropOnly.json()) as { total: number };
+    assert.equal(cropBody.total, 1);
+
+    const districtOnly = await fetchAs(`/api/market?district=${encodeURIComponent(district)}`, farmer.token);
+    assert.equal(districtOnly.status, 200);
+    const districtBody = (await districtOnly.json()) as { total: number };
+    assert.ok(districtBody.total >= 1);
   });
 
   it('proxies weather with a timeout, cache and district fallback', async () => {
