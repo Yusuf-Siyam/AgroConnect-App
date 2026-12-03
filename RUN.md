@@ -348,6 +348,33 @@ npm run seed:dev-demo
 
 The script refuses to run unless `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` are set and `NODE_ENV` is not `production`. It creates or reuses `[DEMO]` buyer/farmer users, active products, an emergency listing, a joined group purchase, cart, wishlist, and one in-app notification. It is emulator-only, creates no payment/fake payment flow, and is never bundled into the app.
 
+### Farmer demo products seed (emulator only)
+
+Use this when a farmer account already exists and you need a deterministic product catalogue for local QA. With the emulators running, run these commands from the repository root:
+
+```powershell
+Push-Location backend
+
+# Seed by Firebase UID (recommended when you already know the farmer UID)
+npm run seed:demo-products -- --uid <firebase-uid>
+
+# Or resolve the UID from an existing Firebase Auth email
+npm run seed:demo-products -- --email farmer@example.com
+
+# Remove only the eight deterministic demo products for that farmer
+npm run seed:demo-products -- --uid <firebase-uid> --cleanup
+
+Pop-Location
+```
+
+The script always refuses `NODE_ENV=production`. It also refuses a non-emulator Firestore unless `--allow-non-emulator` is passed; without that flag it requires `FIRESTORE_EMULATOR_HOST` and prints the emulator-versus-development-project instructions. With `--email` in emulator mode it also requires `FIREBASE_AUTH_EMULATOR_HOST`. Before writing anything it verifies that `users/{uid}` exists and has `role: "farmer"`.
+
+The seed writes exactly eight `[DEMO]` products (six active, one draft, one out of stock with stock `0`) under deterministic document IDs `demo_prod_<uid>_01` through `demo_prod_<uid>_08`. All products use valid categories/units and `images: []`. Rerunning overwrites the same eight documents. Cleanup deletes only those deterministic IDs when they still belong to the same farmer and keep a `[DEMO]` name; unrelated or edited documents are skipped and reported.
+
+To target a configured non-production Firebase development project instead of the emulator, add `--allow-non-emulator` to the seed or cleanup command. Never use production credentials with this script; the production refusal is unconditional.
+
+If `backend/.env` has a `FIREBASE_PROJECT_ID` that differs from the emulator project, set `FIREBASE_PROJECT_ID` to the emulator project for the command (for example `$env:FIREBASE_PROJECT_ID = 'demo-agroconnect'` in PowerShell) so Auth and Firestore use the same emulator namespace.
+
 ### Phase 08 dev seed (emulator only)
 
 With the emulators running and the backend not required for the seed itself, create a real `paid` order plus its delivery job:

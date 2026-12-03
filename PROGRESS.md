@@ -1517,6 +1517,31 @@ Explicitly out of scope for all steps: Phase 12 admin/deployment, Phase 07B paym
 
 `git diff --check` is clean after the fix. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
 
+## Scoped dev tool - deterministic demo product seed
+
+- Added `backend/src/scripts/seedDemoProducts.ts` and the backend `seed:demo-products` script. It is a development-only CLI utility and is never bundled into the mobile app.
+- Safety guards are unconditional: `NODE_ENV=production` is always refused; a non-emulator Firestore is refused unless `--allow-non-emulator` is explicitly passed, with emulator-versus-development-project guidance; before any write, `users/{uid}` must exist with `role: "farmer"`. `--email` resolves the UID through Firebase Admin Auth and, in emulator mode, requires `FIREBASE_AUTH_EMULATOR_HOST`. `backend/.env` is loaded before the guard so its `NODE_ENV` and emulator hosts are honored.
+- The seed writes exactly eight realistic Bangladesh agro products with `[DEMO]` names/descriptions and `images: []`: six active (Miniket Rice, Mosur Dal, Diamond Potato, Fresh Tomato, Himsagar Mango, Mustard Seeds), one draft (Chinighura Rice), and one out-of-stock product with stock `0` (Green Chilli). Categories and units are valid backend values; every product input passes the strict `createProductSchema` (the deterministic document ID is separate from the optional UUID `id` input field).
+- IDs are deterministic (`demo_prod_<uid>_01` through `demo_prod_<uid>_08`), so reruns overwrite the same documents. `--cleanup` deletes only those IDs when the document still belongs to the same farmer and keeps a `[DEMO]` name; other documents are skipped and reported.
+- The seed prints a concise table with status, category, unit, name and document ID plus status counts and the exact cleanup command. It prints no email or `.env` value.
+- Added `backend/src/scripts/seedDemoProducts.test.ts` with 11 tests in three suites: production refusal, non-emulator refusal with both options explained, emulator allowed, non-emulator with `--allow-non-emulator` allowed, UID/email/cleanup argument parsing, rejected ambiguous/missing arguments, eight deterministic schema-valid products, valid categories/units/`[DEMO]` names/empty images, the 6/1/1 status split with zero out-of-stock quantity, and cleanup-command output.
+- Updated `RUN.md` with exact seed-by-UID, seed-by-email, cleanup and non-emulator commands plus the guard behavior and deterministic scope. No mobile source, route, locale, rule, index, payment flow or fake payment was changed.
+
+### Verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Backend typecheck | `node_modules/.bin/tsc -p backend/tsconfig.json --noEmit --pretty false` | PASS (no diagnostics). The direct `cd backend && npm run typecheck` entry point remains unavailable in WSL because the backend TypeScript 7 install lacks `@typescript/typescript-linux-x64`; the root compiler checks the same backend sources. |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Mobile tests | `npm run test:mobile` | PASS — 183 tests / 37 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 82 tests / 20 suites, 0 failures (up 11 tests / 3 suites for the new seed script). |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 20 suites / 145 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+| Live seed/cleanup smoke | `firebase emulators:exec --only auth,firestore --project demo-agroconnect` with the backend-local `tsx` and a temporary `/tmp/opencode` harness | PASS — created a farmer Auth user/profile, seeded by `--email` (8 products with the expected 6/1/1 statuses and IDs), verified ownership and empty images, ran `--cleanup` (8 deleted, 0 skipped), and confirmed 0 farmer products remained. The run pinned `FIREBASE_PROJECT_ID` to the emulator project so Auth and Firestore shared one namespace. |
+
+`git diff --check` is clean. No `.env` value, credential, key, secret or user image was opened, printed or committed. Production composite indexes remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`; this task added no client query or index. Nothing was pushed.
+
 ## Farmer market price comparison (stored observations only)
 
 - Extended `backend/src/types/market.ts` with district snapshots, trends, summary, benchmark and fairness-verdict types. `MARKET_UNITS` now accepts `gram` as well as `kg`, `mon` and `ton` so imported observations normalize to BDT per kg with the existing `MAUND_TO_KG` helper.
