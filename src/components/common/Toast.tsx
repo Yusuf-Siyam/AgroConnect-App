@@ -28,9 +28,11 @@ export function Toast({
         <Card
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          className={tone === 'error' ? 'border-danger/40' : 'border-primary/40'}
+          className={tone === 'error' ? 'border-danger/30 bg-danger-soft' : 'border-primary/25 bg-primary-soft'}
         >
-          <AppText>{message}</AppText>
+          <AppText className={tone === 'error' ? 'text-danger' : 'text-primary-dark'}>
+            {message}
+          </AppText>
         </Card>
       </View>
     </Modal>

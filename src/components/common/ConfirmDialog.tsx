@@ -34,21 +34,16 @@ export function ConfirmDialog({
         accessibilityRole="none"
         accessibilityLabel={closeLabel}
         onPress={loading ? undefined : onCancel}
-        className="flex-1 items-center justify-center bg-black/40 px-6"
+        className="flex-1 items-center justify-center bg-secondary/25 px-6"
       >
-        <Card className="w-full max-w-sm gap-4" accessibilityRole="alert">
+        <Card className="w-full max-w-md gap-5" accessibilityRole="alert">
           <View className="gap-2">
-            <AppText variant="label">{title}</AppText>
+            <AppText variant="sectionTitle">{title}</AppText>
             {message ? <AppText variant="caption">{message}</AppText> : null}
           </View>
-          <View className="gap-2">
+          <View className="gap-3">
             <Button label={confirmLabel} variant="danger" loading={loading} onPress={onConfirm} />
-            <Button
-              label={closeLabel}
-              variant="outline"
-              disabled={loading}
-              onPress={onCancel}
-            />
+            <Button label={closeLabel} variant="outline" disabled={loading} onPress={onCancel} />
           </View>
         </Card>
       </Pressable>

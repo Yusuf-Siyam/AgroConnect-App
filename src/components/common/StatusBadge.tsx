@@ -31,19 +31,21 @@ export function StatusBadge({
   const label = allowed.includes(status) ? t(key) : t('common.notAvailable');
   const tone =
     status === 'cancelled' || status === 'rejected' || status === 'failed'
-      ? 'bg-danger/10 text-danger'
-      : status === 'delivered' || status === 'successful' || status === 'active'
-        ? 'bg-primary/10 text-primary'
-        : 'bg-canvas text-muted';
+      ? 'bg-danger-soft border border-danger/15 text-danger'
+      : status === 'delivered' || status === 'successful' || status === 'active' || status === 'approved'
+        ? 'bg-success-soft border border-primary/15 text-primary-dark'
+        : status === 'pending' || status === 'open' || status === 'shipped' || status === 'collected'
+          ? 'bg-warning-soft border border-warning/15 text-warning'
+          : 'bg-surface-muted border border-line text-muted';
 
   return (
     <View
       accessible
       accessibilityRole="text"
       accessibilityLabel={`${t('common.status')}: ${label}`}
-      className={`rounded-full px-3 py-1 ${tone}`}
+      className={`self-start rounded-full px-3 py-1.5 ${tone}`}
     >
-      <AppText variant="caption" className={`font-semibold ${tone.split(' ')[1]}`}>
+      <AppText variant="caption" className={`font-semibold ${tone.split(' ').pop() ?? 'text-muted'}`}>
         {label}
       </AppText>
     </View>

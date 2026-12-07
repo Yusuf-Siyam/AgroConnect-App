@@ -53,8 +53,8 @@ export function SearchableSelectField({
         accessibilityLabel={label}
         disabled={disabled}
         onPress={() => setOpen(true)}
-        className={`min-h-12 justify-center rounded-xl border bg-white px-4 py-3 ${
-          error ? 'border-danger' : 'border-line'
+        className={`min-h-12 justify-center rounded-xl border bg-surface-muted px-4 py-3 ${
+          error ? 'border-danger bg-danger-soft/30' : 'border-line'
         } ${disabled ? 'opacity-60' : ''}`}
       >
         <AppText className={selected ? 'text-ink' : 'text-muted'}>

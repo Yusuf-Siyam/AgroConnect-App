@@ -29,11 +29,11 @@ export function SelectField({
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               onPress={() => onChange(option.value)}
-              className={`min-h-12 rounded-xl border px-4 py-3 ${
-                selected ? 'border-primary bg-primary/10' : 'border-line bg-white'
+              className={`min-h-11 rounded-full border px-4 py-2.5 ${
+                selected ? 'border-primary bg-primary-soft' : 'border-line bg-surface'
               }`}
             >
-              <AppText className={selected ? 'font-semibold text-primary' : 'text-ink'}>
+              <AppText className={selected ? 'font-semibold text-primary-dark' : 'text-ink'}>
                 {option.label}
               </AppText>
             </Pressable>

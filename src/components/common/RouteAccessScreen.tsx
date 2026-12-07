@@ -42,9 +42,12 @@ export function RouteAccessScreen({
 
   return (
     <Screen>
-      <View className="flex-1 items-center justify-center gap-4 px-6 py-8">
-        <Card className="w-full gap-3">
-          <AppText variant="title" className="text-primary">
+      <View className="flex-1 items-center justify-center px-4 py-8 sm:px-6">
+        <Card className="w-full max-w-lg gap-4 p-6">
+          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft">
+            <AppText className="font-semibold text-primary-dark">{t('common.appName').slice(0, 1)}</AppText>
+          </View>
+          <AppText variant="sectionTitle" className="text-secondary">
             {t(copy.titleKey)}
           </AppText>
           <AppText variant="caption">{t(copy.messageKey)}</AppText>

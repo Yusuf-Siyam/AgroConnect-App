@@ -17,8 +17,8 @@ export function RoleBadge({ role }: { role: Role }) {
   const { t } = useTranslation();
 
   return (
-    <View className="self-start rounded-full bg-primary/10 px-3 py-1">
-      <AppText variant="caption" className="font-semibold text-primary">
+    <View className="self-start rounded-full border border-primary/15 bg-primary-soft px-3 py-1.5">
+      <AppText variant="caption" className="font-semibold text-primary-dark">
         {t(roleKeys[role])}
       </AppText>
     </View>

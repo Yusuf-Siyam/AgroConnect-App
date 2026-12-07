@@ -1,3 +1,5 @@
+import { type ComponentProps } from 'react';
+
 import { AppText } from '@/components/common/AppText';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { formatMoney } from '@/utils/units';
@@ -13,7 +15,7 @@ export function PriceTag({
   amount: number;
   unit?: string;
   currencyLabel?: string;
-  variant?: 'title' | 'subtitle' | 'body' | 'label' | 'caption' | 'error';
+  variant?: ComponentProps<typeof AppText>['variant'];
   className?: string;
 }) {
   const { t, locale } = useTranslation();

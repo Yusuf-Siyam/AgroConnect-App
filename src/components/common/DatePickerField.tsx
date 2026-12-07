@@ -63,7 +63,7 @@ export function DatePickerField({ label, value, onChange, error, placeholder }: 
             accessibilityRole="button"
             accessibilityLabel={label}
             onPress={openPicker}
-            className={`min-h-12 justify-center rounded-xl border bg-white px-4 py-3 ${error ? 'border-danger' : 'border-line'}`}
+            className={`min-h-12 justify-center rounded-xl border bg-surface-muted px-4 py-3 ${error ? 'border-danger bg-danger-soft/30' : 'border-line'}`}
           >
             <AppText className={value ? 'text-ink' : 'text-muted'}>{display}</AppText>
           </Pressable>

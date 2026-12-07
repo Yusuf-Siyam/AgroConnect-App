@@ -11,11 +11,21 @@ const options: { value: Locale; labelKey: TranslationKey }[] = [
   { value: 'en', labelKey: 'language.english' },
 ];
 
-export function LanguageSwitcher() {
+type Props = {
+  compact?: boolean;
+};
+
+export function LanguageSwitcher({ compact = false }: Props) {
   const { locale, setLocale, t } = useTranslation();
 
   return (
-    <View className="flex-row gap-2" accessibilityRole="radiogroup" accessibilityLabel={t('common.language')}>
+    <View
+      className={`flex-row gap-1 rounded-full border border-line bg-surface-muted p-1 ${
+        compact ? 'self-start' : 'self-start'
+      }`}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('common.language')}
+    >
       {options.map((option) => {
         const selected = locale === option.value;
         const label = t(option.labelKey);
@@ -26,12 +36,16 @@ export function LanguageSwitcher() {
             accessibilityLabel={label}
             accessibilityState={{ selected }}
             onPress={() => setLocale(option.value)}
-            className={`min-h-12 flex-1 flex-row items-center justify-center gap-2 rounded-xl border px-4 py-3 ${
-              selected ? 'border-primary bg-primary/10' : 'border-line bg-white'
-            }`}
+            className={`min-h-10 items-center justify-center rounded-full px-3 py-2 ${
+              selected ? 'bg-surface shadow-sm border border-primary/20' : ''
+            } ${compact ? 'min-w-[56px]' : 'min-w-[84px]'}`}
           >
-            <AppText className={selected ? 'font-semibold text-primary' : 'text-ink'}>{label}</AppText>
-            {selected ? <AppText className="font-semibold text-primary">✓</AppText> : null}
+            <AppText
+              variant="caption"
+              className={selected ? 'font-semibold text-primary-dark' : 'font-medium text-muted'}
+            >
+              {label}
+            </AppText>
           </Pressable>
         );
       })}
