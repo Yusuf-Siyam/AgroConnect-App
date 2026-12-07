@@ -21,17 +21,26 @@ after(async () => {
 });
 
 describe('foundation API', () => {
-  it('reports a healthy server with secret-free AI config flags', async () => {
+  it('reports a healthy server with secret-free config flags', async () => {
     const response = await fetch(`${baseUrl}/api/health`);
 
     assert.equal(response.status, 200);
-    const body = (await response.json()) as { status: string; ai: Record<string, unknown> };
+    const body = (await response.json()) as {
+      status: string;
+      cloudinaryConfigured: boolean;
+      photoAdviceConfigured: boolean;
+      ai: Record<string, unknown>;
+    };
     assert.equal(body.status, 'ok');
+    assert.equal(typeof body.cloudinaryConfigured, 'boolean');
+    assert.equal(typeof body.photoAdviceConfigured, 'boolean');
     assert.equal(typeof body.ai.photoAdviceConfigured, 'boolean');
     assert.equal(typeof body.ai.geminiApiKeyPresent, 'boolean');
     assert.equal(typeof body.ai.geminiVisionModelPresent, 'boolean');
     assert.equal('geminiApiKey' in body.ai, false);
     assert.equal('geminiVisionModel' in body.ai, false);
+    assert.equal('cloudinaryApiSecret' in body, false);
+    assert.equal('apiSecret' in body, false);
   });
 
   it('keeps the AI status and diagnosis routes authenticated', async () => {

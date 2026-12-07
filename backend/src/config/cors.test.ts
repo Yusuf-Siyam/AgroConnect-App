@@ -24,8 +24,13 @@ after(async () => {
 });
 
 describe('CORS origin policy', () => {
-  it('reflects local Expo web origins in development HTTP responses', async () => {
-    for (const origin of ['http://localhost:8082', 'http://127.0.0.1:8082']) {
+  it('reflects local Expo web origins on 8081 and fallback ports in development', async () => {
+    for (const origin of [
+      'http://localhost:8081',
+      'http://127.0.0.1:8081',
+      'http://localhost:8082',
+      'http://127.0.0.1:8082',
+    ]) {
       const response = await fetch(`${baseUrl}/api/health`, { headers: { Origin: origin } });
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('access-control-allow-origin'), origin);
