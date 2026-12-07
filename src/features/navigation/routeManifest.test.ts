@@ -28,7 +28,11 @@ function tabNames(fileName: string): string[] {
 
 function hubHrefs(): string[] {
   const source = readFileSync(join(appRoot, 'farmer/(tabs)/more.tsx'), 'utf8');
-  return [...source.matchAll(/<Link\s+href=(?:\{)?['"]([^'"]+)['"]/g)].map((match) => match[1]!);
+  const linkHrefs = [...source.matchAll(/<Link\s+href=(?:\{)?['"]([^'"]+)['"]/g)].map((match) => match[1]!);
+  if (linkHrefs.length > 0) return linkHrefs;
+  return [...source.matchAll(/href:\s*(?:['"]([^'"]+)['"]|['"]([^'"]+)['"]\s+as\s+Href)/g)].map(
+    (match) => (match[1] ?? match[2])!,
+  );
 }
 
 describe('farmer More tools manifest', () => {

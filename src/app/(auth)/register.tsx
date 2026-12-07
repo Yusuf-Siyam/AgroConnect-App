@@ -52,16 +52,24 @@ export default function RegisterScreen() {
 
   return (
     <Screen scroll>
-      <View className="gap-6 px-6 py-8">
-        <View className="gap-2">
-          <AppText variant="title" className="text-primary">
+      <View className="px-4 py-8 sm:px-6">
+        <View className="mx-auto w-full max-w-2xl gap-6">
+        <View className="items-center gap-3">
+          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft">
+            <AppText variant="sectionTitle" className="text-primary-dark">
+              {t('common.appName').slice(0, 1)}
+            </AppText>
+          </View>
+          <View className="gap-2">
+          <AppText variant="pageTitle" className="text-center text-secondary">
             {t('auth.registerTitle')}
           </AppText>
-          <AppText variant="subtitle">{t('auth.registerSubtitle')}</AppText>
+          <AppText variant="subtitle" className="text-center">{t('auth.registerSubtitle')}</AppText>
+          </View>
         </View>
 
         {!isConfigured ? (
-          <Card className="border-warning">
+          <Card className="border-warning/30 bg-warning-soft">
             <AppText className="font-semibold text-warning">{t('auth.configMissingTitle')}</AppText>
             <AppText variant="caption" className="mt-1">
               {t('auth.configMissingMessage')}
@@ -69,9 +77,11 @@ export default function RegisterScreen() {
           </Card>
         ) : null}
 
-        <Card className="gap-4">
-          <AppText variant="label">{t('auth.roleSelectionTitle')}</AppText>
-          <AppText variant="caption">{t('auth.roleSelectionSubtitle')}</AppText>
+        <Card className="gap-4 p-6">
+          <View className="gap-1">
+            <AppText variant="sectionTitle">{t('auth.roleSelectionTitle')}</AppText>
+            <AppText variant="caption">{t('auth.roleSelectionSubtitle')}</AppText>
+          </View>
           <Controller
             control={control}
             name="role"
@@ -84,7 +94,8 @@ export default function RegisterScreen() {
           />
         </Card>
 
-        <Card className="gap-4">
+        <Card className="gap-4 p-6">
+          <AppText variant="sectionTitle">{t('profile.personalInfo')}</AppText>
           <Controller
             control={control}
             name="fullName"
@@ -166,8 +177,8 @@ export default function RegisterScreen() {
         </Card>
 
         {selectedRole === 'transporter' ? (
-          <Card className="gap-4">
-            <AppText variant="label">{t('auth.transporterDetailsTitle')}</AppText>
+          <Card className="gap-4 p-6">
+            <AppText variant="sectionTitle">{t('auth.transporterDetailsTitle')}</AppText>
             <Controller
               control={control}
               name="vehicleType"
@@ -214,6 +225,7 @@ export default function RegisterScreen() {
           <Link href="/login">
             <AppText className="font-semibold text-primary">{t('auth.loginAction')}</AppText>
           </Link>
+        </View>
         </View>
       </View>
     </Screen>

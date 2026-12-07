@@ -1,11 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
 import { useBackNavigation } from '@/features/navigation/useBackNavigation';
 import { useTranslation, type TranslationKey } from '@/i18n';
-
-const BACK_CHEVRON = '‹';
+import { theme } from '@/theme';
 
 type Props = {
   fallbackHref?: Href | null;
@@ -26,12 +26,12 @@ export function NavigationBackButton({ fallbackHref, labelKey = 'common.back', c
       accessibilityLabel={t(labelKey)}
       hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
       onPress={goBack}
-      className="min-h-10 flex-row items-center gap-1 rounded-xl px-2 py-1"
+      className={`min-h-11 flex-row items-center gap-1 rounded-xl ${compact ? 'px-2' : 'border border-line bg-surface-muted px-3'} py-2 active:opacity-80`}
     >
-      <AppText className="text-2xl leading-none text-primary">{BACK_CHEVRON}</AppText>
+      <Ionicons name="chevron-back" size={18} color={theme.colors.primaryDark} />
       {compact ? null : (
         <View>
-          <AppText className="font-semibold text-primary">{t(labelKey)}</AppText>
+          <AppText className="font-semibold text-primary-dark">{t(labelKey)}</AppText>
         </View>
       )}
     </Pressable>

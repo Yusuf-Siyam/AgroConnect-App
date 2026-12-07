@@ -42,11 +42,11 @@ export default function ChatListScreen() {
 
   return (
     <Screen scroll>
-      <View className="gap-5 px-5 py-6">
-        <NavigationBackButton compact />
-        <View className="gap-1">
-          <AppText variant="title">{t('chat.title')}</AppText>
-          <AppText variant="caption">{t('chat.subtitle')}</AppText>
+      <View className="mx-auto w-full max-w-4xl gap-6 px-4 py-6 sm:px-6">
+        <NavigationBackButton />
+        <View className="gap-1.5">
+          <AppText variant="pageTitle">{t('chat.title')}</AppText>
+          <AppText variant="subtitle">{t('chat.subtitle')}</AppText>
         </View>
 
         {role !== 'admin' ? (
@@ -62,45 +62,52 @@ export default function ChatListScreen() {
 
         <NotificationList uid={uid} />
 
-        <AppText variant="subtitle">{t('chat.conversationsTitle')}</AppText>
-        {chats.loading ? <StateView state="loading" /> : null}
-        {chats.error ? <StateView state="error" message={t('chat.error.loadFailed')} /> : null}
-        {!chats.loading && !chats.error && chats.items.length === 0 ? (
-          <StateView state="empty" message={t('chat.empty')} />
-        ) : null}
+        <View className="gap-3">
+          <AppText variant="sectionTitle">{t('chat.conversationsTitle')}</AppText>
+          {chats.loading ? <StateView state="loading" /> : null}
+          {chats.error ? <StateView state="error" message={t('chat.error.loadFailed')} /> : null}
+          {!chats.loading && !chats.error && chats.items.length === 0 ? (
+            <StateView state="empty" message={t('chat.empty')} />
+          ) : null}
 
-        {chats.items.map((chat) => {
-          const other = otherParticipant(chat, uid);
-          const title =
-            chat.type === 'support'
-              ? t('chat.supportThread')
-              : (other?.displayName ?? t('chat.unknownParticipant'));
-          const unread = unreadFor(chat, uid, role === 'admin');
+          {chats.items.map((chat) => {
+            const other = otherParticipant(chat, uid);
+            const title =
+              chat.type === 'support'
+                ? t('chat.supportThread')
+                : (other?.displayName ?? t('chat.unknownParticipant'));
+            const unread = unreadFor(chat, uid, role === 'admin');
 
-          return (
-            <TouchableOpacity
-              key={chat.id}
-              accessibilityRole="link"
-              onPress={() => router.push(`/chat/${chat.id}` as Href)}
-            >
-              <Card className="flex-row items-center gap-3">
-                <View className="flex-1 gap-1">
-                  <AppText className="font-semibold">{title}</AppText>
-                  <AppText variant="caption">
-                    {chat.lastMessageAt
-                      ? new Date(chat.lastMessageAt).toLocaleString()
-                      : t('chat.noMessages')}
-                  </AppText>
-                </View>
-                {unread > 0 ? (
-                  <View className="rounded-full bg-primary px-2 py-1">
-                    <AppText className="font-semibold text-white">{unread}</AppText>
+            return (
+              <TouchableOpacity
+                key={chat.id}
+                accessibilityRole="link"
+                onPress={() => router.push(`/chat/${chat.id}` as Href)}
+              >
+                <Card className="flex-row items-center gap-4 p-4">
+                  <View className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
+                    <AppText className="font-semibold text-primary-dark">
+                      {title.trim().slice(0, 1).toUpperCase()}
+                    </AppText>
                   </View>
-                ) : null}
-              </Card>
-            </TouchableOpacity>
-          );
-        })}
+                  <View className="flex-1 gap-1">
+                    <AppText className="font-semibold text-ink">{title}</AppText>
+                    <AppText variant="caption">
+                      {chat.lastMessageAt
+                        ? new Date(chat.lastMessageAt).toLocaleString()
+                        : t('chat.noMessages')}
+                    </AppText>
+                  </View>
+                  {unread > 0 ? (
+                    <View className="min-w-6 items-center rounded-full bg-primary px-2 py-1">
+                      <AppText className="text-xs font-semibold text-white">{unread}</AppText>
+                    </View>
+                  ) : null}
+                </Card>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
     </Screen>
   );

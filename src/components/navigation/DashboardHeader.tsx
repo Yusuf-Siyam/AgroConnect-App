@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { TouchableOpacity, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
@@ -7,11 +8,39 @@ import { RoleBadge } from '@/components/common/RoleBadge';
 import { useNotificationCenter } from '@/features/chat/useNotificationCenter';
 import { useTranslation } from '@/i18n';
 import { useAuth } from '@/providers/AuthProvider';
+import { theme } from '@/theme';
 
 import { NavigationBackButton } from './NavigationBackButton';
 
-/** Symbol only; all visible wording and accessibility labels come from locales. */
-const BELL_GLYPH = '\u{1F514}';
+function IconAction({
+  icon,
+  label,
+  onPress,
+  badgeCount = 0,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  badgeCount?: number;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      onPress={onPress}
+      className="relative min-h-11 min-w-11 items-center justify-center rounded-full border border-line bg-surface-muted active:opacity-80"
+    >
+      <Ionicons name={icon} size={20} color={theme.colors.secondary} />
+      {badgeCount > 0 ? (
+        <View className="absolute -right-1 -top-1 min-h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1">
+          <AppText className="text-[11px] font-semibold leading-4 text-white">
+            {badgeCount > 99 ? '99+' : badgeCount}
+          </AppText>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
 
 export function DashboardHeader() {
   const { t } = useTranslation();
@@ -23,50 +52,49 @@ export function DashboardHeader() {
   if (!profile) return null;
 
   return (
-    <View className="border-b border-line bg-surface px-5 pb-3 pt-2">
-      <View className="flex-row items-center justify-between gap-3">
-        <NavigationBackButton compact />
-        <View className="flex-1 gap-0.5">
-          <AppText variant="caption">{t('dashboard.welcome')}</AppText>
-          <AppText className="font-semibold" numberOfLines={1}>
-            {profile.displayName}
-          </AppText>
+    <View className="border-b border-line bg-surface/95">
+      <View className="mx-auto w-full max-w-6xl px-4 py-3 sm:px-6">
+        <View className="flex-row items-center gap-3">
+          <NavigationBackButton compact />
+          <View className="h-10 w-10 items-center justify-center rounded-2xl bg-primary-soft">
+            <Ionicons name="leaf" size={20} color={theme.colors.primary} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <AppText variant="caption" className="text-muted">
+              {t('common.appName')}
+            </AppText>
+            <AppText className="font-semibold text-ink" numberOfLines={1}>
+              {profile.displayName}
+            </AppText>
+          </View>
+          <View className="flex-row items-center gap-2">
+            <IconAction
+              icon="chatbubble-ellipses-outline"
+              label={t('chat.messages')}
+              onPress={() => router.push('/chat' as Href)}
+            />
+            <IconAction
+              icon="notifications-outline"
+              label={t('chat.notifications.bell')}
+              onPress={() => router.push('/chat/notifications' as Href)}
+              badgeCount={unreadCount}
+            />
+            <IconAction
+              icon="person-circle-outline"
+              label={t('profile.title')}
+              onPress={() => router.push('/profile')}
+            />
+          </View>
         </View>
-        <View className="flex-row items-center gap-1">
-          <TouchableOpacity
-            accessibilityRole="link"
-            onPress={() => router.push('/chat' as Href)}
-            className="rounded-xl px-3 py-2"
-          >
-            <AppText className="font-semibold text-primary">{t('chat.messages')}</AppText>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="link"
-            accessibilityLabel={t('chat.notifications.bell')}
-            onPress={() => router.push('/chat/notifications' as Href)}
-            className="relative rounded-xl px-3 py-2"
-          >
-            <AppText className="text-xl text-primary">{BELL_GLYPH}</AppText>
-            {unreadCount > 0 ? (
-              <View className="absolute -right-1 -top-1 min-w-5 items-center justify-center rounded-full bg-danger px-1">
-                <AppText className="text-xs font-semibold text-white">{unreadCount}</AppText>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="link"
-            onPress={() => router.push('/profile')}
-            className="rounded-xl px-3 py-2"
-          >
-            <AppText className="font-semibold text-primary">{t('profile.title')}</AppText>
-          </TouchableOpacity>
-        </View>
-      </View>
 
-      <View className="mt-3 flex-row items-center gap-3">
-        <RoleBadge role={profile.role} />
-        <View className="flex-1">
-          <LanguageSwitcher />
+        <View className="mt-3 flex-row flex-wrap items-center justify-between gap-3">
+          <View className="flex-row items-center gap-2">
+            <RoleBadge role={profile.role} />
+            <AppText variant="caption" className="hidden text-muted sm:flex">
+              {t('dashboard.welcome')}
+            </AppText>
+          </View>
+          <LanguageSwitcher compact />
         </View>
       </View>
     </View>

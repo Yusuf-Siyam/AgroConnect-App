@@ -90,7 +90,7 @@ export function ReviewSection({ productId }: { productId: string }) {
 
       {eligibility.data?.eligible ? (
         <View className="gap-3 border-t border-line pt-3">
-          <AppText variant="label">{t('buyer.reviews.addTitle')}</AppText>
+          <AppText variant="cardTitle">{t('buyer.reviews.addTitle')}</AppText>
           <AppText variant="caption">{t('buyer.reviews.ratingLabel')}</AppText>
           <View className="flex-row flex-wrap gap-2">
             {[1, 2, 3, 4, 5].map((value) => (
@@ -98,7 +98,8 @@ export function ReviewSection({ productId }: { productId: string }) {
                 key={value}
                 label={String(value)}
                 accessibilityLabel={t('buyer.reviews.stars', { rating: value })}
-                variant={rating === value ? 'primary' : 'outline'}
+                variant={rating === value ? 'secondary' : 'outline'}
+                className="min-w-12 px-0"
                 onPress={() => setRating(value)}
               />
             ))}

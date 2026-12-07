@@ -17,13 +17,13 @@ export function ReputationBadge({ reputation, showBreakdown = false }: Props) {
   const score = displayReputationScore(reputation);
 
   return (
-    <View className="gap-2 rounded-xl border border-line bg-canvas p-3">
+    <View className="gap-2 rounded-2xl border border-line bg-surface-muted p-4">
       {score === null ? (
-        <AppText variant="label" className="font-semibold text-primary">
+        <AppText variant="label" className="font-semibold text-primary-dark">
           {t('buyer.reputation.newFarmer')}
         </AppText>
       ) : (
-        <AppText variant="label" className="font-semibold text-primary">
+        <AppText variant="label" className="font-semibold text-primary-dark">
           {t('buyer.reputation.score', { score: score.toFixed(0) })}
         </AppText>
       )}

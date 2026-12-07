@@ -55,17 +55,17 @@ export default function ProfileScreen() {
 
   return (
     <Screen scroll>
-      <View className="gap-6 px-6 py-8">
-        <NavigationBackButton compact />
+      <View className="mx-auto w-full max-w-4xl gap-6 px-4 py-6 sm:px-6">
+        <NavigationBackButton />
         <View className="gap-2">
-          <AppText variant="title" className="text-primary">
+          <AppText variant="pageTitle" className="text-secondary">
             {t('profile.title')}
           </AppText>
           <AppText variant="subtitle">{t('profile.subtitle')}</AppText>
         </View>
 
-        <Card className="gap-4">
-          <AppText variant="label">{t('profile.personalInfo')}</AppText>
+        <Card className="gap-4 p-6">
+          <AppText variant="sectionTitle">{t('profile.personalInfo')}</AppText>
           <Controller
             control={control}
             name="displayName"
@@ -115,7 +115,7 @@ export default function ProfileScreen() {
               }}
             />
           ) : null}
-          {mutation.isSuccess ? <AppText className="text-success">{t('profile.updateSuccess')}</AppText> : null}
+          {mutation.isSuccess ? <AppText className="text-primary-dark">{t('profile.updateSuccess')}</AppText> : null}
           <Button
             label={formState.isSubmitting ? t('common.saving') : t('profile.updateAction')}
             onPress={onSubmit}
@@ -123,18 +123,22 @@ export default function ProfileScreen() {
           />
         </Card>
 
-        <Card className="gap-3">
-          <AppText variant="label">{t('profile.accountInfo')}</AppText>
-          <AppText variant="caption">{t('common.email')}</AppText>
-          <AppText>{profile?.email ?? t('common.notAvailable')}</AppText>
+        <Card className="gap-3 p-6">
+          <AppText variant="sectionTitle">{t('profile.accountInfo')}</AppText>
+          <View className="gap-1">
+            <AppText variant="caption">{t('common.email')}</AppText>
+            <AppText>{profile?.email ?? t('common.notAvailable')}</AppText>
+          </View>
           {profile?.district ? (
-            <>
+            <View className="gap-1">
               <AppText variant="caption">{t('common.district')}</AppText>
               <AppText>{profile.district}</AppText>
-            </>
+            </View>
           ) : null}
-          <AppText variant="caption">{t('dashboard.roleLabel')}</AppText>
-          <AppText>{profile ? t(roleKeys[profile.role]) : t('common.notAvailable')}</AppText>
+          <View className="gap-1">
+            <AppText variant="caption">{t('dashboard.roleLabel')}</AppText>
+            <AppText>{profile ? t(roleKeys[profile.role]) : t('common.notAvailable')}</AppText>
+          </View>
           <AppText variant="caption">
             {profile?.isVerified ? t('common.verified') : t('common.pendingVerification')}
           </AppText>
@@ -146,8 +150,8 @@ export default function ProfileScreen() {
           ) : null}
         </Card>
 
-        <Card className="gap-3">
-          <AppText variant="label">{t('profile.languageSection')}</AppText>
+        <Card className="gap-4 p-6">
+          <AppText variant="sectionTitle">{t('profile.languageSection')}</AppText>
           <LanguageSwitcher />
         </Card>
 

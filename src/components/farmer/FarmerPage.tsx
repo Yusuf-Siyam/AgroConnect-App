@@ -16,13 +16,13 @@ export function FarmerPage({ title, subtitle, action, children }: FarmerPageProp
   return (
     <Screen scroll>
       <DashboardHeader />
-      <View className="gap-5 px-5 py-6">
-        <View className="flex-row items-start justify-between gap-3">
-          <View className="flex-1 gap-1">
-            <AppText variant="title">{title}</AppText>
-            {subtitle ? <AppText variant="caption">{subtitle}</AppText> : null}
+      <View className="mx-auto w-full max-w-6xl gap-6 px-4 py-6 sm:px-6">
+        <View className="flex-row flex-wrap items-start justify-between gap-4">
+          <View className="min-w-[220px] flex-1 gap-1.5">
+            <AppText variant="pageTitle">{title}</AppText>
+            {subtitle ? <AppText variant="subtitle">{subtitle}</AppText> : null}
           </View>
-          {action}
+          {action ? <View className="flex-row flex-wrap gap-2">{action}</View> : null}
         </View>
         {children}
       </View>

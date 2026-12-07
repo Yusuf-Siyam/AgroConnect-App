@@ -61,9 +61,17 @@ export default function ChatThreadScreen() {
   return (
     <Screen>
       <View className="flex-1">
-        <View className="flex-row items-center gap-2 border-b border-line px-5 py-3">
-          <NavigationBackButton compact />
-          <AppText variant="subtitle">{title}</AppText>
+        <View className="border-b border-line bg-surface/95">
+          <View className="mx-auto w-full max-w-4xl flex-row items-center gap-3 px-4 py-3 sm:px-6">
+            <NavigationBackButton compact />
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-soft">
+              <AppText className="font-semibold text-primary-dark">{title.trim().slice(0, 1).toUpperCase()}</AppText>
+            </View>
+            <View className="flex-1">
+              <AppText variant="cardTitle">{title}</AppText>
+              <AppText variant="caption">{t('chat.subtitle')}</AppText>
+            </View>
+          </View>
         </View>
 
         {chatLoading || messages.loading ? <StateView state="loading" /> : null}
@@ -74,7 +82,8 @@ export default function ChatThreadScreen() {
           <StateView state="empty" message={t('chat.error.notFound')} />
         ) : null}
 
-        <ScrollView className="flex-1 px-5 py-4" contentContainerStyle={{ gap: 12 }}>
+        <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 16, gap: 12 }}>
+          <View className="mx-auto w-full max-w-4xl gap-3">
           {messages.items.map((message) => {
             const mine =
               message.senderId === uid ||
@@ -82,37 +91,44 @@ export default function ChatThreadScreen() {
             return (
               <View
                 key={message.id}
-                className={`max-w-[85%] rounded-2xl p-3 ${mine ? 'self-end bg-primary' : 'self-start bg-canvas'}`}
+                className={`max-w-[85%] rounded-2xl px-4 py-3 ${
+                  mine
+                    ? 'self-end rounded-br-md bg-primary'
+                    : 'self-start rounded-bl-md border border-line bg-surface'
+                }`}
               >
-                <AppText className={mine ? 'text-white' : ''}>{message.text}</AppText>
-                <AppText variant="caption" className={mine ? 'text-white' : ''}>
+                <AppText className={mine ? 'text-white' : 'text-ink'}>{message.text}</AppText>
+                <AppText variant="caption" className={mine ? 'mt-1 text-white/80' : 'mt-1 text-muted'}>
                   {new Date(message.createdAt).toLocaleTimeString()}
                 </AppText>
               </View>
             );
           })}
+          </View>
         </ScrollView>
 
-        <View className="gap-2 border-t border-line bg-surface px-5 py-3">
-          {errorKey ? <AppText variant="error">{t(errorKey)}</AppText> : null}
-          <View className="flex-row items-end gap-2">
-            <View className="flex-1">
-              <TextField
-                label={t('chat.messageLabel')}
-                placeholder={t('chat.placeholder')}
-                value={draft}
-                onChangeText={setDraft}
-                multiline
-                maxLength={CHAT_MESSAGE_MAX_LENGTH}
-                style={{ maxHeight: 120 }}
+        <View className="border-t border-line bg-surface px-4 py-3 sm:px-6">
+          <View className="mx-auto w-full max-w-4xl gap-2">
+            {errorKey ? <AppText variant="error">{t(errorKey)}</AppText> : null}
+            <View className="flex-row items-end gap-2">
+              <View className="flex-1">
+                <TextField
+                  label={t('chat.messageLabel')}
+                  placeholder={t('chat.placeholder')}
+                  value={draft}
+                  onChangeText={setDraft}
+                  multiline
+                  maxLength={CHAT_MESSAGE_MAX_LENGTH}
+                  style={{ maxHeight: 120 }}
+                />
+              </View>
+              <Button
+                label={t('chat.send')}
+                loading={sending}
+                disabled={sending || normalizeChatMessage(draft) === null}
+                onPress={() => void send()}
               />
             </View>
-            <Button
-              label={t('chat.send')}
-              loading={sending}
-              disabled={sending || normalizeChatMessage(draft) === null}
-              onPress={() => void send()}
-            />
           </View>
         </View>
       </View>

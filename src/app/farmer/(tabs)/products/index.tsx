@@ -77,7 +77,8 @@ export default function ProductsScreen() {
           <Button
             key={value}
             label={value === 'all' ? t('farmer.products.statusAll') : t(`product.status.${value}` as TranslationKey)}
-            variant={value === status ? 'primary' : 'outline'}
+            variant={value === status ? 'secondary' : 'outline'}
+            className="min-h-11 px-4"
             onPress={() => setStatus(value)}
           />
         ))}

@@ -37,17 +37,25 @@ export default function ForgotPasswordScreen() {
 
   return (
     <Screen scroll>
-      <View className="flex-1 justify-center gap-6 px-6 py-8">
-        <View className="gap-2">
-          <AppText variant="title" className="text-primary">
-            {t('auth.forgotTitle')}
-          </AppText>
-          <AppText variant="subtitle">{t('auth.forgotSubtitle')}</AppText>
-        </View>
+      <View className="flex-1 justify-center px-4 py-8 sm:px-6">
+        <View className="mx-auto w-full max-w-md gap-6">
+          <View className="items-center gap-3">
+            <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft">
+              <AppText variant="sectionTitle" className="text-primary-dark">
+                {t('common.appName').slice(0, 1)}
+              </AppText>
+            </View>
+            <View className="gap-2">
+              <AppText variant="pageTitle" className="text-center text-secondary">
+                {t('auth.forgotTitle')}
+              </AppText>
+              <AppText variant="subtitle" className="text-center">{t('auth.forgotSubtitle')}</AppText>
+            </View>
+          </View>
 
         {sent ? (
-          <Card className="gap-3">
-            <AppText className="font-semibold text-success">{t('auth.resetSentTitle')}</AppText>
+          <Card className="gap-3 border-primary/20 bg-primary-soft p-6">
+            <AppText className="font-semibold text-primary-dark">{t('auth.resetSentTitle')}</AppText>
             <AppText variant="caption">{t('auth.resetSentMessage')}</AppText>
             {env.useEmulator ? (
               <AppText variant="caption" className="text-muted">
@@ -56,7 +64,7 @@ export default function ForgotPasswordScreen() {
             ) : null}
           </Card>
         ) : (
-          <Card className="gap-4">
+          <Card className="gap-4 p-6">
             <Controller
               control={control}
               name="email"
@@ -86,6 +94,7 @@ export default function ForgotPasswordScreen() {
         )}
 
         <NavigationBackLink labelKey="auth.backToLogin" />
+        </View>
       </View>
     </Screen>
   );

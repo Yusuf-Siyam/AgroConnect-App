@@ -69,14 +69,16 @@ export default function MarketplaceScreen() {
           <View className="flex-row gap-2 pb-1">
             <Button
               label={t('buyer.marketplace.categoryAll')}
-              variant={filters.category === undefined ? 'primary' : 'outline'}
+              variant={filters.category === undefined ? 'secondary' : 'outline'}
+              className="min-h-11"
               onPress={() => update({ category: undefined, offset: 0 })}
             />
             {categoryItems.map((category) => (
               <Button
                 key={category.id}
                 label={category.name[locale]}
-                variant={filters.category === category.id ? 'primary' : 'outline'}
+                variant={filters.category === category.id ? 'secondary' : 'outline'}
+                className="min-h-11"
                 onPress={() => update({ category: category.id, offset: 0 })}
               />
             ))}
@@ -85,10 +87,10 @@ export default function MarketplaceScreen() {
 
         {products.isPending ? (
           <View className="flex-row flex-wrap gap-3">
-            <Skeleton height={180} width="48%" />
-            <Skeleton height={180} width="48%" />
-            <Skeleton height={180} width="48%" />
-            <Skeleton height={180} width="48%" />
+            <Skeleton height={220} width="48%" />
+            <Skeleton height={220} width="48%" />
+            <Skeleton height={220} width="48%" />
+            <Skeleton height={220} width="48%" />
           </View>
         ) : null}
         {products.isError ? (
