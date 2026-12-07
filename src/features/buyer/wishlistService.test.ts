@@ -4,6 +4,8 @@ import { afterEach, describe, it } from 'node:test';
 import { env } from '@/config/env';
 import { api } from '@/services/api';
 
+import type { ProductList } from './types';
+import { isWishlistSaved, wishlistKeys } from './wishlistKeys';
 import { addToWishlist, listWishlist, removeFromWishlist } from './wishlistService';
 
 const product = {
@@ -66,5 +68,30 @@ describe('buyer wishlistService', () => {
       return { data: { items: [product], total: 1, limit: 20, offset: 0 } };
     }) as typeof api.delete;
     await removeFromWishlist('p1');
+  });
+});
+
+describe('buyer wishlist cache helpers', () => {
+  it('keeps summary and paginated queries distinct under a shared invalidation prefix', () => {
+    assert.deepEqual(wishlistKeys.all, ['buyer', 'wishlist']);
+    assert.deepEqual(wishlistKeys.summary, ['buyer', 'wishlist', 'summary']);
+    assert.deepEqual(wishlistKeys.paginated, ['buyer', 'wishlist', 'paginated']);
+    assert.notDeepEqual(wishlistKeys.summary, wishlistKeys.paginated);
+    assert.deepEqual(wishlistKeys.summary.slice(0, 2), ['buyer', 'wishlist']);
+    assert.deepEqual(wishlistKeys.paginated.slice(0, 2), ['buyer', 'wishlist']);
+  });
+
+  it('checks saved products without crashing on a mismatched infinite-query cache shape', () => {
+    assert.equal(isWishlistSaved(undefined, 'p1'), false);
+    assert.equal(isWishlistSaved(null, 'p1'), false);
+    assert.equal(isWishlistSaved({ items: [product] } as ProductList, 'p1'), true);
+    assert.equal(isWishlistSaved({ items: [product] } as ProductList, 'p2'), false);
+    assert.equal(isWishlistSaved({} as ProductList, 'p1'), false);
+
+    const paginatedCache = {
+      pages: [{ items: [product], total: 1, limit: 10, offset: 0 }],
+      pageParams: [0],
+    } as unknown as ProductList;
+    assert.equal(isWishlistSaved(paginatedCache, 'p1'), false);
   });
 });

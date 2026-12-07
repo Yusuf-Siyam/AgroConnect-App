@@ -16,6 +16,7 @@ import { StateView } from '@/components/common/StateView';
 import { addToCart } from '@/features/buyer/cartService';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { getMarketplaceProduct } from '@/features/buyer/marketplaceService';
+import { isWishlistSaved, wishlistKeys } from '@/features/buyer/wishlistKeys';
 import {
   addToWishlist,
   listWishlist,
@@ -39,7 +40,7 @@ export default function ProductDetailScreen() {
     enabled: Boolean(id),
   });
   const wishlist = useQuery({
-    queryKey: ['buyer', 'wishlist'],
+    queryKey: wishlistKeys.summary,
     queryFn: () => listWishlist(100, 0),
   });
 
@@ -64,7 +65,7 @@ export default function ProductDetailScreen() {
         variables.saved ? 'buyer.product.removedFromWishlist' : 'buyer.product.addedToWishlist',
       );
       setWishlistRemoveOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ['buyer', 'wishlist'] });
+      await queryClient.invalidateQueries({ queryKey: wishlistKeys.all });
     },
   });
 
@@ -97,7 +98,7 @@ export default function ProductDetailScreen() {
   const quantity = Number.isFinite(parsedQuantity)
     ? Math.min(Math.max(parsedQuantity, item.minOrderQty), maxQuantity)
     : item.minOrderQty;
-  const saved = Boolean(wishlist.data?.items.some((productItem) => productItem.id === item.id));
+  const saved = isWishlistSaved(wishlist.data, item.id);
   const actionError = cartMutation.error ?? wishlistMutation.error;
 
   return (

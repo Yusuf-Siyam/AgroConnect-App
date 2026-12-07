@@ -11,8 +11,9 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PriceTag } from '@/components/common/PriceTag';
 import { StateView } from '@/components/common/StateView';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
-import { useTranslation } from '@/i18n';
+import { wishlistKeys } from '@/features/buyer/wishlistKeys';
 import { listWishlist, removeFromWishlist } from '@/features/buyer/wishlistService';
+import { useTranslation } from '@/i18n';
 
 export default function WishlistScreen() {
   const { t, locale } = useTranslation();
@@ -20,7 +21,7 @@ export default function WishlistScreen() {
   const [removeId, setRemoveId] = useState<string | null>(null);
 
   const wishlist = useInfiniteQuery({
-    queryKey: ['buyer', 'wishlist'],
+    queryKey: wishlistKeys.paginated,
     queryFn: ({ pageParam }) => listWishlist(10, pageParam),
     initialPageParam: 0,
     getNextPageParam: (last) =>
@@ -30,7 +31,7 @@ export default function WishlistScreen() {
     mutationFn: removeFromWishlist,
     onSuccess: async () => {
       setRemoveId(null);
-      await queryClient.invalidateQueries({ queryKey: ['buyer', 'wishlist'] });
+      await queryClient.invalidateQueries({ queryKey: wishlistKeys.all });
     },
   });
 
