@@ -15,6 +15,7 @@ import { farmerApiErrorKey, validationKey } from '@/features/farmer/errorMessage
 import { createUuid } from '@/features/farmer/id';
 import { pickAndUploadProductImages, type UploadProgress } from '@/features/farmer/imageUpload';
 import { BANGLADESH_DISTRICTS, PRODUCT_CATEGORIES } from '@/features/farmer/productOptions';
+import { uploadStatusState } from '@/features/farmer/uploadStatus';
 import {
   productFormSchema,
   toProductFormValues,
@@ -58,7 +59,13 @@ export function ProductForm({ product }: { product?: Product }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<TranslationKey | null>(null);
   const uploads = useQuery({ queryKey: ['uploads', 'config'], queryFn: getUploadConfig, staleTime: 60_000 });
-  const uploadsEnabled = uploads.data?.enabled === true;
+  const uploadState = uploadStatusState({
+    isPending: uploads.isPending,
+    isError: uploads.isError,
+    enabled: uploads.data?.enabled,
+  });
+  const uploadsEnabled = uploadState === 'enabled';
+  const uploadErrorCode = (uploads.error as { code?: string } | null | undefined)?.code;
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -85,14 +92,18 @@ export function ProductForm({ product }: { product?: Product }) {
     if (code === 'UPLOAD_IMAGE_SIZE') return t('error.imageSize');
     if (code === 'UPLOAD_IMAGE_LIMIT') return t('farmer.products.imageLimit');
     if (code === 'UPLOAD_READ_FAILED') return t('error.generic');
-    if (error instanceof Error && error.message) return error.message;
+    if (code) return t(farmerApiErrorKey(code));
     return t('error.generic');
   };
 
   const pickImages = async () => {
     if (!profile) return;
-    if (!uploadsEnabled) {
+    if (uploadState === 'disabled') {
       setUploadError(t('error.uploadNotConfigured'));
+      return;
+    }
+    if (!uploadsEnabled) {
+      setUploadError(t(farmerApiErrorKey(uploadErrorCode)));
       return;
     }
     const remaining = MAX_IMAGES - images.length;
@@ -291,7 +302,22 @@ export function ProductForm({ product }: { product?: Product }) {
             disabled={!uploadsEnabled || images.length >= MAX_IMAGES || !!uploadProgress}
             onPress={() => void pickImages()}
           />
-          {!uploadsEnabled && !uploads.isLoading ? (
+          {uploadState === 'loading' ? (
+            <AppText variant="caption">{t('farmer.products.uploadStatusChecking')}</AppText>
+          ) : null}
+          {uploadState === 'error' ? (
+            <View className="gap-2">
+              <AppText variant="error">{t(farmerApiErrorKey(uploadErrorCode))}</AppText>
+              <Button
+                label={t('common.retry')}
+                variant="outline"
+                loading={uploads.isFetching}
+                disabled={uploads.isFetching}
+                onPress={() => void uploads.refetch()}
+              />
+            </View>
+          ) : null}
+          {uploadState === 'disabled' ? (
             <AppText variant="caption" className="text-amber-700">{t('error.uploadNotConfigured')}</AppText>
           ) : null}
         </Card>

@@ -1,8 +1,10 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 
 import { buildInlineImage, codedError, normalizeMimeType } from './diagnosisImage';
 import type { DiagnosisImageAsset } from './types';
+import { readWebImageAsJpegDataUrl } from './webImageFallback';
 
 export type ImageSource = 'camera' | 'gallery';
 
@@ -58,17 +60,34 @@ export async function prepareDiagnosisImage(
   const asset = result.assets[0]!;
   assertPickedImage(asset);
 
-  // SDK 58 contextual API: decode with bounds, then save once as compressed JPEG.
-  const context = ImageManipulator.manipulate(asset.uri, { maxWidth: 1600, maxHeight: 1600 });
-  const rendered = await context.renderAsync();
-  const saved = await rendered.saveAsync({ compress: 0.8, format: SaveFormat.JPEG, base64: true });
-  if (!saved.base64) {
+  let base64: string | undefined;
+  let uri = asset.uri;
+
+  try {
+    // SDK 58 contextual API: decode with bounds, then save once as compressed JPEG.
+    const context = ImageManipulator.manipulate(asset.uri, { maxWidth: 1600, maxHeight: 1600 });
+    const rendered = await context.renderAsync();
+    const saved = await rendered.saveAsync({ compress: 0.8, format: SaveFormat.JPEG, base64: true });
+    base64 = saved.base64 ?? undefined;
+    uri = saved.uri || asset.uri;
+  } catch (error) {
+    if (Platform.OS !== 'web') throw error;
+  }
+
+  // Browser fallback for picker/blob combinations where the manipulator cannot
+  // produce base64. FileReader + canvas still produce a bounded JPEG data URI.
+  if (!base64 && Platform.OS === 'web') {
+    base64 = await readWebImageAsJpegDataUrl(uri);
+  }
+
+  if (!base64) {
     throw codedError('INVALID_IMAGE_DATA', 'Unable to read the selected image.');
   }
 
   return {
-    image: buildInlineImage(saved.base64, 'image/jpeg'),
-    uri: saved.uri,
+    // Data URIs are stripped and MIME/size validated inside buildInlineImage.
+    image: buildInlineImage(base64, 'image/jpeg'),
+    uri,
   };
 }
 

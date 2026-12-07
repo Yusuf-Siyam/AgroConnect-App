@@ -1,7 +1,12 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 
-import { signUpload, uploadToCloudinary } from '@/services/cloudinaryUpload';
+import {
+  signUpload,
+  uploadToCloudinary,
+  type CloudinaryUploadFile,
+} from '@/services/cloudinaryUpload';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -17,10 +22,15 @@ export class UploadValidationError extends Error {
   }
 }
 
+/** Browser picker URIs are blob/data URLs; fetch returns the real bytes. */
 async function uriToBlob(uri: string): Promise<Blob> {
   const response = await fetch(uri);
   if (!response.ok) throw new UploadValidationError('UPLOAD_READ_FAILED', 'Unable to read the selected image.');
   return response.blob();
+}
+
+function uploadName(productId: string, index: number): string {
+  return `product-${productId}-${Date.now()}-${index + 1}.jpg`;
 }
 
 /**
@@ -62,13 +72,22 @@ export async function pickAndUploadProductImages(
       compress: 0.82,
       format: SaveFormat.JPEG,
     });
-    const blob = await uriToBlob(compressed.uri);
-    if (blob.size > MAX_IMAGE_BYTES) {
-      throw new UploadValidationError('UPLOAD_IMAGE_SIZE', 'Each image must be 5 MB or smaller.');
+
+    const file: CloudinaryUploadFile = {
+      uri: compressed.uri,
+      name: uploadName(productId, index),
+      mimeType: 'image/jpeg',
+    };
+
+    if (Platform.OS === 'web') {
+      file.blob = await uriToBlob(compressed.uri);
+      if (file.blob.size > MAX_IMAGE_BYTES) {
+        throw new UploadValidationError('UPLOAD_IMAGE_SIZE', 'Each image must be 5 MB or smaller.');
+      }
     }
 
     const signed = await signUpload({ purpose: 'product', productId });
-    const resultUpload = await uploadToCloudinary(blob, signed, (progress) => {
+    const resultUpload = await uploadToCloudinary(file, signed, (progress) => {
       onProgress?.({ progress, total: result.assets.length, index: index + 1 });
     });
     uploaded.push(resultUpload.secureUrl);

@@ -156,6 +156,8 @@ For a phone smoke test, sign in as a farmer, open **AI → Disease check**, acce
 
 For a physical phone, also set `"host": "0.0.0.0"` on each emulator in `firebase.json`, set the three backend emulator hosts to the same `<LAN-IP>`, and restart everything. Only do this on a trusted network. Expo inlines `EXPO_PUBLIC_*` values at build time, so perform a full app reload after changing `.env`.
 
+On **Expo Web in development**, `EXPO_PUBLIC_API_BASE_URL` may be left empty, and an Android-emulator-only value such as `http://10.0.2.2:4000` is accepted too. The app rewrites those cases to `http://<the-hostname-that-served-Expo-Web>:4000` (keeping a configured port) and prints one `[API]` note in the browser console. Production builds and native development builds keep the configured value exactly as written.
+
 ## 4. Start in order: emulators, backend, mobile
 
 Use three PowerShell terminals.
@@ -187,6 +189,19 @@ npm start
 
 Press `w` in the Expo terminal to open the web app. Keep all three terminals open; use `Ctrl+C` to stop the mobile app, backend, then emulators.
 
+### One-command alternative (backend + Expo)
+
+After the emulators are running, Terminal 2 and Terminal 3 can be replaced by one root command:
+
+```powershell
+Set-Location 'E:\13 Trimester\AgroApp'
+npm run dev:web
+```
+
+`npm run dev:web` starts the backend with `tsx watch`, waits for `http://127.0.0.1:<PORT>/api/health`, then starts Expo Web. `npm run dev:all` does the same and starts the normal Expo terminal so you can press `w`/`a`. Output lines are prefixed with `[backend]` and `[web]`, and `Ctrl+C` stops both processes. No extra dependency is required.
+
+If the backend does not become healthy within 45 seconds, stop any other process using port 4000 (or the port in `backend\.env`) and run the command again. The script reads the actual listening port from the backend log, so a custom `PORT` is supported without duplicating it in `.env`.
+
 ### Persistent emulator data (optional)
 
 In **Terminal 1**, use this instead of `npm run emulators` when you want users/products/orders/chats to survive an emulator restart:
@@ -212,7 +227,9 @@ curl.exe -i http://127.0.0.1:4000/api/health
 curl.exe -i http://127.0.0.1:4000/api/auth/me
 ```
 
-`/api/health` should return HTTP `200` with `"status":"ok"`. `/api/auth/me` should return HTTP `401` with `UNAUTHORIZED`. Use `curl.exe`, not `curl`, because PowerShell aliases `curl` to `Invoke-WebRequest`.
+`/api/health` should return HTTP `200` with `"status":"ok"` plus secret-free booleans. `cloudinaryConfigured` answers whether product-image uploads are available, and `photoAdviceConfigured` answers whether AI photo suggestions are available. The older `ai` object remains for compatibility. `/api/auth/me` should return HTTP `401` with `UNAUTHORIZED`. Use `curl.exe`, not `curl`, because PowerShell aliases `curl` to `Invoke-WebRequest`.
+
+If a role screen says **“The service is unreachable”**, first check that the literal health URL above returns `200`. A network/request failure is shown as a retryable connection error; **“Image upload is not configured”** and **“AI photo suggestions are not enabled”** appear only after the backend successfully returns `false` for the matching flag. Retry the status request instead of changing credentials when the backend was simply offline.
 
 ## 6. Run checks
 

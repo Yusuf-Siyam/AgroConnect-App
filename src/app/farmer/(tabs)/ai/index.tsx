@@ -22,6 +22,7 @@ import {
 } from '@/features/ai/aiService';
 import { createExclusiveRunner } from '@/features/ai/diagnosisRequest';
 import { ImagePermissionError, prepareDiagnosisImage, type ImageSource } from '@/features/ai/diagnosisUpload';
+import { photoStatusState } from '@/features/ai/photoStatusState';
 import {
   acceptPhotoSuggestionConsent,
   hasPhotoSuggestionConsent,
@@ -116,7 +117,12 @@ function DiseaseCheck() {
     queryFn: getAiPhotoStatus,
     staleTime: 60_000,
   });
-  const photoEnabled = photoStatus.data?.photoAdviceConfigured === true;
+  const photoState = photoStatusState({
+    isPending: photoStatus.isPending,
+    isError: photoStatus.isError,
+    photoAdviceConfigured: photoStatus.data?.photoAdviceConfigured,
+  });
+  const photoEnabled = photoState === 'enabled';
 
   const history = useQuery({
     queryKey: ['ai', 'diagnoses'],
@@ -133,10 +139,11 @@ function DiseaseCheck() {
 
   async function pickAndDiagnose(source: ImageSource | 'retry'): Promise<void> {
     if (!uid || !consented) return;
-    if (!photoEnabled) {
+    if (photoState === 'disabled') {
       setError({ key: 'ai.error.photoNotConfigured', retryable: false });
       return;
     }
+    if (!photoEnabled) return;
     if (source === 'retry' && !selectedImage) return;
 
     setError(null);
@@ -227,10 +234,22 @@ function DiseaseCheck() {
             />
           </View>
         </View>
-        {photoStatus.isError ? (
-          <AppText variant="error">{t(aiErrorKey(codeOf(photoStatus.error)))}</AppText>
+        {photoState === 'loading' ? (
+          <AppText variant="caption">{t('ai.photoStatus.checking')}</AppText>
         ) : null}
-        {!photoEnabled && !photoStatus.isPending ? (
+        {photoState === 'error' ? (
+          <View className="gap-2">
+            <AppText variant="error">{t(aiErrorKey(codeOf(photoStatus.error)))}</AppText>
+            <Button
+              label={t('common.retry')}
+              variant="outline"
+              loading={photoStatus.isFetching}
+              disabled={photoStatus.isFetching}
+              onPress={() => void photoStatus.refetch()}
+            />
+          </View>
+        ) : null}
+        {photoState === 'disabled' ? (
           <AppText variant="caption" className="text-amber-700">{t('ai.error.photoNotConfigured')}</AppText>
         ) : null}
         {busy ? <AppText variant="caption">{t('ai.disease.analyzing')}</AppText> : null}
