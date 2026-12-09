@@ -5,10 +5,11 @@ import { ScrollView, View } from 'react-native';
 import { BuyerPage } from '@/components/buyer/BuyerPage';
 import { FilterSheet } from '@/components/buyer/FilterSheet';
 import { ProductCard } from '@/components/buyer/ProductCard';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { Skeleton } from '@/components/common/Skeleton';
 import { StateView } from '@/components/common/StateView';
-import { TextField } from '@/components/common/TextField';
+import { AGRO_SUGGESTIONS } from '@/constants/agroSuggestions';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { listCategories, listMarketplaceProducts } from '@/features/buyer/marketplaceService';
 import {
@@ -49,15 +50,19 @@ export default function MarketplaceScreen() {
       <View className="gap-3">
         <View className="flex-row items-end gap-2">
           <View className="flex-1">
-            <TextField
+            <AutoSuggestField
               label={t('common.search')}
               placeholder={t('buyer.marketplace.searchPlaceholder')}
               value={searchInput}
               onChangeText={setSearchInput}
-              onSubmitEditing={() => update({ search: searchInput.trim() || undefined, offset: 0 })}
-              returnKeyType="search"
+              items={AGRO_SUGGESTIONS}
+              quickLimit={6}
             />
           </View>
+          <Button
+            label={t('common.search')}
+            onPress={() => update({ search: searchInput.trim() || undefined, offset: 0 })}
+          />
           <Button
             label={t('buyer.marketplace.filterAction')}
             variant="outline"

@@ -5,10 +5,12 @@ import { useForm, Controller } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { TextField } from '@/components/common/TextField';
 import { FarmerPage } from '@/components/farmer/FarmerPage';
+import { CROP_SUGGESTIONS } from '@/constants/agroSuggestions';
 import { farmerApiErrorKey, validationKey } from '@/features/farmer/errorMessages';
 import {
   emptyHarvestForm,
@@ -95,7 +97,20 @@ export function HarvestForm({ record }: { record?: HarvestRecord }) {
     >
       <View className="gap-4">
         <Card className="gap-4">
-          {field('crop', t('farmer.harvest.crop'))}
+          <Controller
+            control={control}
+            name="crop"
+            render={({ field: input, fieldState }) => (
+              <AutoSuggestField
+                label={t('farmer.harvest.crop')}
+                value={input.value}
+                onChangeText={input.onChange}
+                onBlur={input.onBlur}
+                items={CROP_SUGGESTIONS}
+                error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
+              />
+            )}
+          />
           {field('productId', t('farmer.harvest.productId'))}
           {field('plot', t('farmer.harvest.plot'))}
           {field('sowingDate', t('farmer.harvest.sowingDate'), {

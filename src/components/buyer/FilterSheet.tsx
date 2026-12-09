@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { TextField } from '@/components/common/TextField';
+import { BANGLADESH_DISTRICT_SUGGESTIONS } from '@/constants/agroSuggestions';
 import { PRODUCT_UNITS } from '@/features/farmer/types';
 import type { Category, MarketplaceFilters } from '@/features/buyer/types';
 import type { TranslationKey } from '@/i18n';
@@ -94,7 +96,13 @@ export function FilterSheet({ categories, filters, onApply, onClose }: FilterShe
               </View>
             </View>
 
-            <TextField label={t('common.district')} value={district} onChangeText={setDistrict} />
+            <AutoSuggestField
+              label={t('common.district')}
+              value={district}
+              onChangeText={setDistrict}
+              items={BANGLADESH_DISTRICT_SUGGESTIONS}
+              valueField="en"
+            />
 
             <View className="gap-2">
               <AppText variant="label">{t('common.unit')}</AppText>

@@ -5,16 +5,23 @@ import { Controller, useForm } from 'react-hook-form';
 import { Image, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import { SearchableSelectField } from '@/components/common/SearchableSelectField';
 import { TextField } from '@/components/common/TextField';
 import { FarmerPage } from '@/components/farmer/FarmerPage';
+import {
+  BANGLADESH_DISTRICT_SUGGESTIONS,
+  CROP_SUGGESTIONS,
+  VARIETY_SUGGESTIONS,
+  type SuggestionItem,
+} from '@/constants/agroSuggestions';
 import { farmerApiErrorKey, validationKey } from '@/features/farmer/errorMessages';
 import { createUuid } from '@/features/farmer/id';
 import { pickAndUploadProductImages, type UploadProgress } from '@/features/farmer/imageUpload';
-import { BANGLADESH_DISTRICTS, PRODUCT_CATEGORIES } from '@/features/farmer/productOptions';
+import { PRODUCT_CATEGORIES } from '@/features/farmer/productOptions';
 import { uploadStatusState } from '@/features/farmer/uploadStatus';
 import {
   productFormSchema,
@@ -158,7 +165,28 @@ export function ProductForm({ product }: { product?: Product }) {
     label: t(`product.category.${category}` as TranslationKey),
   }));
 
-  const districtOptions = BANGLADESH_DISTRICTS.map((district) => ({ value: district, label: district }));
+  const suggestField = (
+    name: keyof ProductFormValues,
+    label: string,
+    items: SuggestionItem[],
+    valueField: 'en' | 'bn' | 'locale' = 'locale',
+  ) => (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field: input, fieldState }) => (
+        <AutoSuggestField
+          label={label}
+          value={String(input.value ?? '')}
+          onChangeText={input.onChange}
+          onBlur={input.onBlur}
+          items={items}
+          valueField={valueField}
+          error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
+        />
+      )}
+    />
+  );
 
   const unitOptions = PRODUCT_UNITS.map((unit) => ({
     value: unit,
@@ -178,8 +206,8 @@ export function ProductForm({ product }: { product?: Product }) {
       <View className="gap-4">
         <Card className="gap-4">
           <AppText className="font-semibold">{t('farmer.products.basicInfo')}</AppText>
-          {field('nameBn', t('common.nameBn'))}
-          {field('nameEn', t('common.nameEn'))}
+          {suggestField('nameBn', t('common.nameBn'), CROP_SUGGESTIONS, 'bn')}
+          {suggestField('nameEn', t('common.nameEn'), CROP_SUGGESTIONS, 'en')}
           <Controller
             control={control}
             name="category"
@@ -249,22 +277,8 @@ export function ProductForm({ product }: { product?: Product }) {
               />
             )}
           />
-          <Controller
-            control={control}
-            name="district"
-            render={({ field: input, fieldState }) => (
-              <SearchableSelectField
-                label={t('common.district')}
-                value={input.value}
-                options={districtOptions}
-                onChange={input.onChange}
-                placeholder={t('farmer.products.districtPlaceholder')}
-                searchPlaceholder={t('common.searchPlaceholder')}
-                error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
-              />
-            )}
-          />
-          {field('variety', t('common.variety'))}
+          {suggestField('district', t('common.district'), BANGLADESH_DISTRICT_SUGGESTIONS, 'en')}
+          {suggestField('variety', t('common.variety'), VARIETY_SUGGESTIONS, 'en')}
         </Card>
 
         <Card className="gap-4">

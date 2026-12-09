@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
@@ -12,6 +13,7 @@ import { Screen } from '@/components/common/Screen';
 import { NavigationBackButton } from '@/components/navigation/NavigationBackButton';
 import { StateView } from '@/components/common/StateView';
 import { TextField } from '@/components/common/TextField';
+import { BANGLADESH_DISTRICT_SUGGESTIONS } from '@/constants/agroSuggestions';
 import { validationKey } from '@/features/authentication/errorMessages';
 import { profileSchema, type ProfileValues } from '@/features/authentication/schemas';
 import { useTranslation } from '@/i18n';
@@ -97,11 +99,13 @@ export default function ProfileScreen() {
             control={control}
             name="district"
             render={({ field, fieldState }) => (
-              <TextField
+              <AutoSuggestField
                 label={t('common.district')}
                 value={field.value ?? ''}
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
+                items={BANGLADESH_DISTRICT_SUGGESTIONS}
+                valueField="en"
                 error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
               />
             )}

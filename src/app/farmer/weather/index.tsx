@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
-import { TextField } from '@/components/common/TextField';
 import { FarmerPage } from '@/components/farmer/FarmerPage';
+import { BANGLADESH_DISTRICT_SUGGESTIONS } from '@/constants/agroSuggestions';
 import { farmerApiErrorKey } from '@/features/farmer/errorMessages';
 import { getWeather } from '@/features/farmer/weatherService';
 import { useTranslation, type TranslationKey } from '@/i18n';
@@ -130,11 +131,13 @@ function WeatherFallback({
 }) {
   return (
     <Card className="gap-3">
-      <TextField
+      <AutoSuggestField
         label={t('farmer.weather.manualDistrict')}
         value={district}
         onChangeText={setDistrict}
         placeholder={t('farmer.weather.districtPlaceholder')}
+        items={BANGLADESH_DISTRICT_SUGGESTIONS}
+        valueField="en"
       />
       <Button label={t('farmer.weather.loadDistrict')} variant="outline" disabled={!canLoad} onPress={onLoad} />
     </Card>

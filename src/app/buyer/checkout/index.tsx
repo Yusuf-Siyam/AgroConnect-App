@@ -8,10 +8,12 @@ import { View } from 'react-native';
 
 import { BuyerPage } from '@/components/buyer/BuyerPage';
 import { AppText } from '@/components/common/AppText';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { StateView } from '@/components/common/StateView';
 import { TextField } from '@/components/common/TextField';
+import { BANGLADESH_DISTRICT_SUGGESTIONS } from '@/constants/agroSuggestions';
 import { validationKey } from '@/features/authentication/errorMessages';
 import { getCart } from '@/features/buyer/cartService';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
@@ -112,7 +114,21 @@ export default function CheckoutScreen() {
         <Card className="gap-3">
           <AppText variant="label">{t('buyer.checkout.deliveryAddress')}</AppText>
           {field('addressLine', t('buyer.checkout.addressLine'))}
-          {field('district', t('buyer.checkout.district'))}
+          <Controller
+            control={control}
+            name="district"
+            render={({ field: input, fieldState }) => (
+              <AutoSuggestField
+                label={t('buyer.checkout.district')}
+                value={input.value}
+                onChangeText={input.onChange}
+                onBlur={input.onBlur}
+                items={BANGLADESH_DISTRICT_SUGGESTIONS}
+                valueField="en"
+                error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
+              />
+            )}
+          />
           {field('phoneNumber', t('buyer.checkout.phone'))}
         </Card>
 

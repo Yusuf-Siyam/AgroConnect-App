@@ -1,15 +1,19 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { PriceTag } from '@/components/common/PriceTag';
 import { SelectField } from '@/components/common/SelectField';
 import { StateView } from '@/components/common/StateView';
-import { TextField } from '@/components/common/TextField';
 import { FarmerPage } from '@/components/farmer/FarmerPage';
+import {
+  BANGLADESH_DISTRICT_SUGGESTIONS,
+  CROP_SUGGESTIONS,
+} from '@/constants/agroSuggestions';
 import { farmerApiErrorKey } from '@/features/farmer/errorMessages';
 import {
   getMarketComparison,
@@ -26,6 +30,7 @@ import {
 import { listProducts } from '@/features/farmer/productService';
 import { useTranslation } from '@/i18n';
 import { formatDateTime, formatNumber } from '@/utils/units';
+import { mergeDynamicSuggestions } from '@/utils/suggestions';
 
 export default function MarketScreen() {
   const { t, locale } = useTranslation();
@@ -72,6 +77,25 @@ export default function MarketScreen() {
     enabled: Boolean(selectedId),
   });
 
+  const cropSuggestions = useMemo(
+    () =>
+      mergeDynamicSuggestions(
+        CROP_SUGGESTIONS,
+        comparison.data?.availableCrops ?? [],
+        'crop',
+      ),
+    [comparison.data?.availableCrops],
+  );
+  const districtSuggestions = useMemo(
+    () =>
+      mergeDynamicSuggestions(
+        BANGLADESH_DISTRICT_SUGGESTIONS,
+        comparison.data?.availableDistricts ?? [],
+        'district',
+      ),
+    [comparison.data?.availableDistricts],
+  );
+
   const perKg = (value: number) =>
     `${formatNumber(value, locale)} ${t('common.currency')} / ${t('unit.kg')}`;
 
@@ -81,19 +105,22 @@ export default function MarketScreen() {
   return (
     <FarmerPage title={t('farmer.market.title')} subtitle={t('farmer.market.subtitle')}>
       <View className="flex-row gap-3">
-        <TextField
+        <AutoSuggestField
           className="flex-1"
           label={t('farmer.market.crop')}
           value={crop}
           onChangeText={setCrop}
           placeholder={t('farmer.market.cropPlaceholder')}
+          items={cropSuggestions}
         />
-        <TextField
+        <AutoSuggestField
           className="flex-1"
           label={t('common.district')}
           value={district}
           onChangeText={setDistrict}
           placeholder={t('farmer.market.districtPlaceholder')}
+          items={districtSuggestions}
+          valueField="en"
         />
       </View>
       <Button
