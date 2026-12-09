@@ -4,6 +4,7 @@ import { TouchableOpacity, View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
 import { Card } from '@/components/common/Card';
+import { StateView } from '@/components/common/StateView';
 import { markNotificationRead } from '@/features/chat/chatService';
 import { notificationHref } from '@/features/chat/notificationRouting';
 import { renderNotification } from '@/features/chat/notificationText';
@@ -26,6 +27,18 @@ export function NotificationList({ uid }: { uid: string }) {
   });
 
   const items = notifications.items.slice(0, MAX_VISIBLE);
+  if (notifications.error) {
+    return (
+      <View className="gap-1">
+        <AppText variant="subtitle">{t('chat.notificationsTitle')}</AppText>
+        <StateView
+          state="error"
+          message={t('chat.notifications.error')}
+          onRetry={notifications.retry}
+        />
+      </View>
+    );
+  }
   if (items.length === 0) return null;
 
   return (
@@ -39,6 +52,9 @@ export function NotificationList({ uid }: { uid: string }) {
           <AppText className="font-semibold text-primary">{t('chat.notifications.viewAll')}</AppText>
         </TouchableOpacity>
       </View>
+      {markRead.isError ? (
+        <AppText variant="error">{t('chat.notifications.markError')}</AppText>
+      ) : null}
       {items.map((notification) => {
         const text = renderNotification(locale, notification.type, notification.params);
         const target = notificationHref(profile?.role ?? 'farmer', notification.target.url);

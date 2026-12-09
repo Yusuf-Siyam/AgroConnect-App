@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
@@ -20,12 +20,13 @@ export default function ChatThreadScreen() {
   const { t } = useTranslation();
   const { profile } = useAuth();
   const uid = profile?.uid ?? '';
-  const { chat, loading: chatLoading, error: chatError } = useChat(chatId);
+  const { chat, loading: chatLoading, error: chatError, retry: retryChat } = useChat(chatId);
   const messages = useMessages(chatId);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
   const lastMarkedCount = useRef<number | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   // Opening a thread and each new message mark it read via the backend.
   useEffect(() => {
@@ -36,6 +37,11 @@ export default function ChatThreadScreen() {
       lastMarkedCount.current = null;
     });
   }, [chatId, messages.items.length]);
+
+  // Keep the newest reply visible when a thread opens or a message arrives.
+  useEffect(() => {
+    if (messages.items.length > 0) scrollRef.current?.scrollToEnd({ animated: true });
+  }, [messages.items.length]);
 
   async function send(): Promise<void> {
     const text = normalizeChatMessage(draft);
@@ -57,6 +63,15 @@ export default function ChatThreadScreen() {
     chat?.type === 'support'
       ? t('chat.supportThread')
       : (counterparty?.displayName ?? t('chat.title'));
+  const roleLabel = counterparty
+    ? counterparty.role === 'support'
+      ? t('chat.supportThread')
+      : t(`roles.${counterparty.role}` as TranslationKey)
+    : null;
+  const participantLabel =
+    counterparty && roleLabel
+      ? t('chat.counterparty', { name: counterparty.displayName, role: roleLabel })
+      : title;
 
   return (
     <Screen>
@@ -69,20 +84,31 @@ export default function ChatThreadScreen() {
             </View>
             <View className="flex-1">
               <AppText variant="cardTitle">{title}</AppText>
-              <AppText variant="caption">{t('chat.subtitle')}</AppText>
+              <AppText variant="caption">{participantLabel}</AppText>
             </View>
           </View>
         </View>
 
         {chatLoading || messages.loading ? <StateView state="loading" /> : null}
         {chatError || messages.error ? (
-          <StateView state="error" message={t('chat.error.loadFailed')} />
+          <StateView
+            state="error"
+            message={t('chat.error.loadFailed')}
+            onRetry={() => {
+              if (chatError) retryChat();
+              if (messages.error) messages.retry();
+            }}
+          />
         ) : null}
         {!chatLoading && !chatError && !chat ? (
           <StateView state="empty" message={t('chat.error.notFound')} />
         ) : null}
 
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 16, gap: 12 }}>
+        <ScrollView
+          ref={scrollRef}
+          className="flex-1"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 16, gap: 12 }}
+        >
           <View className="mx-auto w-full max-w-4xl gap-3">
           {messages.items.map((message) => {
             const mine =

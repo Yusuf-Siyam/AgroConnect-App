@@ -81,7 +81,11 @@ export function NotificationCenter() {
 
         {center.list.isPending ? <StateView state="loading" /> : null}
         {center.list.isError ? (
-          <StateView state="error" message={t('chat.notifications.error')} />
+          <StateView
+            state="error"
+            message={t('chat.notifications.error')}
+            onRetry={() => void center.list.refetch()}
+          />
         ) : null}
         {!center.list.isPending && !center.list.isError && items.length === 0 ? (
           <StateView state="empty" message={t('chat.notifications.empty')} />

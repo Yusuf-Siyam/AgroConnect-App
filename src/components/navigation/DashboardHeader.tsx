@@ -5,6 +5,8 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/common/AppText';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { RoleBadge } from '@/components/common/RoleBadge';
+import { totalUnreadChatCount } from '@/features/chat/unreadChatCount';
+import { useChats } from '@/features/chat/useChat';
 import { useNotificationCenter } from '@/features/chat/useNotificationCenter';
 import { useTranslation } from '@/i18n';
 import { useAuth } from '@/providers/AuthProvider';
@@ -46,8 +48,12 @@ export function DashboardHeader() {
   const { t } = useTranslation();
   const { profile } = useAuth();
   const router = useRouter();
-  const center = useNotificationCenter(profile?.uid ?? '');
-  const unreadCount = center.unread.data?.count ?? 0;
+  const uid = profile?.uid ?? '';
+  const role = profile?.role ?? 'farmer';
+  const center = useNotificationCenter(uid);
+  const chats = useChats(uid, role);
+  const unreadNotificationCount = center.unread.data?.count ?? 0;
+  const unreadChatCount = totalUnreadChatCount(chats.items, uid, role);
 
   if (!profile) return null;
 
@@ -70,14 +76,19 @@ export function DashboardHeader() {
           <View className="flex-row items-center gap-2">
             <IconAction
               icon="chatbubble-ellipses-outline"
-              label={t('chat.messages')}
+              label={
+                unreadChatCount > 0
+                  ? `${t('chat.messages')}: ${unreadChatCount} ${t('chat.unreadMessages')}`
+                  : t('chat.messages')
+              }
               onPress={() => router.push('/chat' as Href)}
+              badgeCount={unreadChatCount}
             />
             <IconAction
               icon="notifications-outline"
               label={t('chat.notifications.bell')}
               onPress={() => router.push('/chat/notifications' as Href)}
-              badgeCount={unreadCount}
+              badgeCount={unreadNotificationCount}
             />
             <IconAction
               icon="person-circle-outline"

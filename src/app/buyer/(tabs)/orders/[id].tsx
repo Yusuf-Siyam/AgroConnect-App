@@ -16,6 +16,7 @@ import { TextField } from '@/components/common/TextField';
 import { Timeline } from '@/components/common/Timeline';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { canStartTransporterChat } from '@/features/buyer/deliveryAccess';
+import { buyerFarmerChatTargetForOrder } from '@/features/buyer/orderChatAccess';
 import { cancelBuyerOrder, getBuyerOrder } from '@/features/buyer/orderService';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { useBuyerDelivery } from '@/features/buyer/useBuyerDelivery';
@@ -75,6 +76,7 @@ export default function BuyerOrderDetailScreen() {
 
   const data = order.data;
   const canCancel = data.status === 'pending' || data.status === 'accepted';
+  const farmerChatInput = buyerFarmerChatTargetForOrder(data.sellerIds);
 
   return (
     <BuyerPage title={t('buyer.orders.detailTitle')} subtitle={`#${data.id.slice(0, 8)}`}>
@@ -104,6 +106,10 @@ export default function BuyerOrderDetailScreen() {
       </Card>
 
       <BuyerDeliveryCard orderId={data.id} items={data.items} />
+
+      {farmerChatInput ? (
+        <StartChatButton input={farmerChatInput} labelKey="chat.startFarmer" />
+      ) : null}
 
       {canStartTransporterChat(data.status, delivery.data?.transporterId) ? (
         <StartChatButton input={{ type: 'buyer_transporter', orderId: data.id }} labelKey="chat.startTransporter" />

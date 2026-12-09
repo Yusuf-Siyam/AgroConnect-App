@@ -65,7 +65,13 @@ export default function ChatListScreen() {
         <View className="gap-3">
           <AppText variant="sectionTitle">{t('chat.conversationsTitle')}</AppText>
           {chats.loading ? <StateView state="loading" /> : null}
-          {chats.error ? <StateView state="error" message={t('chat.error.loadFailed')} /> : null}
+          {chats.error ? (
+            <StateView
+              state="error"
+              message={t('chat.error.loadFailed')}
+              onRetry={chats.retry}
+            />
+          ) : null}
           {!chats.loading && !chats.error && chats.items.length === 0 ? (
             <StateView state="empty" message={t('chat.empty')} />
           ) : null}

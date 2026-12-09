@@ -217,20 +217,18 @@ export async function listNotifications(
   query: { limit: number; offset: number; unread: boolean },
 ): Promise<NotificationList> {
   const { firestore } = getFirebaseAdmin();
-  const base = firestore.collection('notifications').where('userId', '==', userId);
-  const filtered = query.unread ? base.where('readAt', '==', null) : base;
-  const [countSnapshot, pageSnapshot] = await Promise.all([
-    filtered.get(),
-    filtered
-      .orderBy('createdAt', 'desc')
-      .limit(query.limit)
-      .offset(query.offset)
-      .get(),
-  ]);
+  // Single equality query only. Unread filtering, ordering and paging happen in
+  // memory so a pending userId+readAt+createdAt composite index cannot hide the
+  // notification center on a real Firebase project.
+  const snapshot = await firestore.collection('notifications').where('userId', '==', userId).get();
+  const notifications = snapshot.docs
+    .map((document) => serializeNotification(document.id, document.data()))
+    .filter((notification) => (query.unread ? !notification.readAt : true))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id));
 
   return {
-    items: pageSnapshot.docs.map((document) => serializeNotification(document.id, document.data())),
-    total: countSnapshot.size,
+    items: notifications.slice(query.offset, query.offset + query.limit),
+    total: notifications.length,
     limit: query.limit,
     offset: query.offset,
   };
@@ -238,26 +236,23 @@ export async function listNotifications(
 
 export async function getUnreadNotificationCount(userId: string): Promise<NotificationUnreadCount> {
   const { firestore } = getFirebaseAdmin();
-  const snapshot = await firestore
-    .collection('notifications')
-    .where('userId', '==', userId)
-    .where('readAt', '==', null)
-    .get();
-  return { count: snapshot.size };
+  const snapshot = await firestore.collection('notifications').where('userId', '==', userId).get();
+  let count = 0;
+  for (const document of snapshot.docs) {
+    if (!document.data()?.readAt) count += 1;
+  }
+  return { count };
 }
 
 export async function markAllNotificationsRead(userId: string): Promise<{ updated: number }> {
   const { firestore } = getFirebaseAdmin();
-  const snapshot = await firestore
-    .collection('notifications')
-    .where('userId', '==', userId)
-    .where('readAt', '==', null)
-    .get();
+  const snapshot = await firestore.collection('notifications').where('userId', '==', userId).get();
+  const unread = snapshot.docs.filter((document) => !document.data()?.readAt);
 
   const batchSize = 500;
-  for (let index = 0; index < snapshot.docs.length; index += batchSize) {
+  for (let index = 0; index < unread.length; index += batchSize) {
     const batch = firestore.batch();
-    for (const document of snapshot.docs.slice(index, index + batchSize)) {
+    for (const document of unread.slice(index, index + batchSize)) {
       batch.update(document.ref, {
         readAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
@@ -266,5 +261,5 @@ export async function markAllNotificationsRead(userId: string): Promise<{ update
     await batch.commit();
   }
 
-  return { updated: snapshot.size };
+  return { updated: unread.length };
 }

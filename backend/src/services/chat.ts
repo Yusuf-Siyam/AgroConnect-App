@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { FieldPath, FieldValue } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import type { DocumentData, Transaction } from 'firebase-admin/firestore';
 
 import { getFirebaseAdmin } from '../config/firebase';
@@ -409,28 +409,22 @@ export async function listChats(
   query: ChatPaginationInput,
 ): Promise<ChatList> {
   const { firestore } = getFirebaseAdmin();
-  if (role === 'admin') {
-    const base = firestore.collection('chats').where('type', '==', 'support');
-    const [all, page] = await Promise.all([
-      base.get(),
-      base.orderBy('updatedAt', 'desc').limit(query.limit).offset(query.offset).get(),
-    ]);
-    return {
-      items: page.docs.map((document) => serializeChat(document.id, document.data())),
-      total: all.size,
-      limit: query.limit,
-      offset: query.offset,
-    };
-  }
+  // One single-field query only. Sorting and paging in memory keeps the list
+  // working on projects where the participants+updatedAt or type+updatedAt
+  // composite index is still pending or missing.
+  const base =
+    role === 'admin'
+      ? firestore.collection('chats').where('type', '==', 'support')
+      : firestore.collection('chats').where('participants', 'array-contains', actorId);
+  const snapshot = await base.get();
+  const chats = snapshot.docs
+    .map((document) => serializeChat(document.id, document.data()))
+    .filter((chat) => (role === 'admin' ? chat.type === 'support' : chat.participants.includes(actorId)))
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || right.id.localeCompare(left.id));
 
-  const base = firestore.collection('chats').where('participants', 'array-contains', actorId);
-  const [all, page] = await Promise.all([
-    base.get(),
-    base.orderBy('updatedAt', 'desc').limit(query.limit).offset(query.offset).get(),
-  ]);
   return {
-    items: page.docs.map((document) => serializeChat(document.id, document.data())),
-    total: all.size,
+    items: chats.slice(query.offset, query.offset + query.limit),
+    total: chats.length,
     limit: query.limit,
     offset: query.offset,
   };
@@ -452,11 +446,10 @@ export async function listMessages(
   const { firestore } = getFirebaseAdmin();
   await getChat(actorId, role, chatId);
 
+  // Single-field automatic index; Firestore adds the document id as a stable
+  // tie-breaker, so no composite index is required here.
   const base = firestore.collection('chats').doc(chatId).collection('messages');
-  let messageQuery = base
-    .orderBy('createdAt', 'asc')
-    .orderBy(FieldPath.documentId(), 'asc')
-    .limit(query.limit + 1);
+  let messageQuery = base.orderBy('createdAt', 'asc').limit(query.limit + 1);
 
   if (query.cursor) {
     const cursor = await base.doc(query.cursor).get();

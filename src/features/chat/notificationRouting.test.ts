@@ -43,6 +43,14 @@ describe('push routing helpers', () => {
     assert.equal(deviceTokenPayload(undefined, 'android'), null);
   });
 
+  it('routes a buyer chat_message target to the deterministic farmer thread', () => {
+    const url = '/chat/bf_buyer-1_farmer-1';
+    assert.equal(notificationUrlFromData({ url }), url);
+    assert.equal(notificationHref('buyer', url), url);
+    assert.equal(notificationHref('farmer', url), url);
+    assert.equal(notificationHref('admin', url), null);
+  });
+
   it('routes a buyer order target only for the buyer role', () => {
     assert.equal(notificationHref('buyer', '/buyer/orders/order-1'), '/buyer/orders/order-1');
   });
