@@ -85,6 +85,19 @@ describe('diagnosis request validation and image handling', () => {
     );
     assert.equal(diagnoseSchema.safeParse({ image: { ...inlineImage, data: 'not base64!' } }).success, false);
     assert.equal(diagnoseSchema.safeParse({ image: { ...inlineImage, publicId: 'extra' } }).success, false);
+    assert.equal(
+      diagnoseSchema.safeParse({ image: inlineImage, farmerQuestion: 'What are these spots?' }).success,
+      true,
+    );
+    assert.equal(
+      diagnoseSchema.safeParse({ image: inlineImage, farmerQuestion: 'x'.repeat(300) }).success,
+      true,
+    );
+    assert.equal(
+      diagnoseSchema.safeParse({ image: inlineImage, farmerQuestion: 'x'.repeat(301) }).success,
+      false,
+    );
+    assert.equal(diagnoseSchema.safeParse({ image: inlineImage, farmerQuestion: '' }).success, false);
   });
 
   it('decodes inline bytes and rejects empty, mismatched and oversized images', () => {
@@ -124,7 +137,7 @@ describe('diagnosis request validation and image handling', () => {
 
     const result = await createDiagnosis(
       'user-1',
-      { image: inlineImage, language: 'en', cropName: 'Tomato' },
+      { image: inlineImage, language: 'en', cropName: 'Tomato', farmerQuestion: 'What are these spots?' },
       advisorDouble(calls),
       textProvider,
       {
@@ -145,6 +158,7 @@ describe('diagnosis request validation and image handling', () => {
     assert.equal(calls.length, 1);
     assert.equal((calls[0] as { imageData: Buffer }).imageData.toString('base64'), PNG_BASE64);
     assert.equal((calls[0] as { mimeType: string }).mimeType, 'image/png');
+    assert.equal((calls[0] as { farmerQuestion?: string }).farmerQuestion, 'What are these spots?');
 
     const stored = docs.get(result.id);
     assert.ok(stored);

@@ -1,13 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
+import { AutoSuggestField } from '@/components/common/AutoSuggestField';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
+import { SpeakButton } from '@/components/common/SpeakButton';
 import { StateView } from '@/components/common/StateView';
 import { TextField } from '@/components/common/TextField';
+import { VoiceMicButton } from '@/components/common/VoiceMicButton';
 import { FarmerPage } from '@/components/farmer/FarmerPage';
+import { CROP_SUGGESTIONS } from '@/constants/agroSuggestions';
 import {
   aiErrorKey,
   deleteAiConversation,
@@ -28,12 +33,29 @@ import {
   hasPhotoSuggestionConsent,
 } from '@/features/ai/photoSuggestionConsent';
 import type { ChatMessage, Conversation, Diagnosis } from '@/features/ai/types';
+import { spokenDiagnosisSummary, spokenSummary } from '@/features/ai/voice/voiceText';
+import { useVoiceOutput } from '@/features/ai/voice/voiceOutput';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useAuth } from '@/providers/AuthProvider';
+import { theme } from '@/theme';
 
 type Section = 'disease' | 'assistant';
 type SelectedImage = Awaited<ReturnType<typeof prepareDiagnosisImage>>;
 type AiScreenError = { key: TranslationKey; retryable: boolean };
+
+const DISEASE_QUICK_KEYS = [
+  'ai.disease.quick1',
+  'ai.disease.quick2',
+  'ai.disease.quick3',
+  'ai.disease.quick4',
+] as const;
+
+const ASSISTANT_CHIP_KEYS = [
+  'ai.assistant.chip1',
+  'ai.assistant.chip2',
+  'ai.assistant.chip3',
+  'ai.assistant.chip4',
+] as const;
 
 function codeOf(error: unknown): string | undefined {
   if (typeof error === 'object' && error !== null && 'code' in error) {
@@ -46,6 +68,8 @@ function codeOf(error: unknown): string | undefined {
 export default function FarmerAiScreen() {
   const { t } = useTranslation();
   const [section, setSection] = useState<Section>('disease');
+  const [autoRead, setAutoRead] = useState(false);
+  const [followUp, setFollowUp] = useState<string | null>(null);
 
   return (
     <FarmerPage title={t('ai.title')} subtitle={t('ai.subtitle')}>
@@ -53,24 +77,70 @@ export default function FarmerAiScreen() {
         <Button
           label={t('ai.section.disease')}
           variant={section === 'disease' ? 'primary' : 'outline'}
-          onPress={() => setSection('disease')}
+          onPress={() => {
+            setFollowUp(null);
+            setSection('disease');
+          }}
         />
         <Button
           label={t('ai.section.assistant')}
           variant={section === 'assistant' ? 'primary' : 'outline'}
-          onPress={() => setSection('assistant')}
+          onPress={() => {
+            setFollowUp(null);
+            setSection('assistant');
+          }}
         />
       </View>
-      {section === 'disease' ? <DiseaseCheck /> : <Assistant />}
+
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: autoRead }}
+        accessibilityLabel={t('ai.voice.readAloud')}
+        accessibilityHint={t('ai.voice.readAloudHint')}
+        onPress={() => setAutoRead((current) => !current)}
+        className="min-h-12 flex-row items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3"
+      >
+        <View
+          className={`h-6 w-6 items-center justify-center rounded-md border ${
+            autoRead ? 'border-primary bg-primary' : 'border-line bg-surface'
+          }`}
+        >
+          {autoRead ? <Ionicons name="checkmark" size={16} color={theme.colors.surface} /> : null}
+        </View>
+        <View className="flex-1">
+          <AppText>{t('ai.voice.readAloud')}</AppText>
+          <AppText variant="caption">{t('ai.voice.readAloudHint')}</AppText>
+        </View>
+      </Pressable>
+
+      {section === 'disease' ? (
+        <DiseaseCheck
+          autoRead={autoRead}
+          onFollowUp={(context) => {
+            setFollowUp(context);
+            setSection('assistant');
+          }}
+        />
+      ) : (
+        <Assistant autoRead={autoRead} initialDraft={followUp} />
+      )}
     </FarmerPage>
   );
 }
 
-function DiseaseCheck() {
+
+function DiseaseCheck({
+  autoRead,
+  onFollowUp,
+}: {
+  autoRead: boolean;
+  onFollowUp: (context: string) => void;
+}) {
   const { t, locale } = useTranslation();
   const { profile } = useAuth();
   const queryClient = useQueryClient();
   const [cropName, setCropName] = useState('');
+  const [farmerQuestion, setFarmerQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [runner] = useState(() => createExclusiveRunner<void>(setBusy));
   const [error, setError] = useState<AiScreenError | null>(null);
@@ -158,10 +228,12 @@ function DiseaseCheck() {
         if (!prepared) return;
 
         const crop = cropName.trim();
+        const question = farmerQuestion.trim();
         const diagnosis = await submitDiagnosis({
           image: prepared.image,
           language: locale,
           ...(crop ? { cropName: crop } : {}),
+          ...(question ? { farmerQuestion: question } : {}),
         });
         setResult(diagnosis);
         void queryClient.invalidateQueries({ queryKey: ['ai', 'diagnoses'] });
@@ -189,6 +261,15 @@ function DiseaseCheck() {
     }
   }
 
+  const followUpContext = (diagnosis: Diagnosis) =>
+    t('ai.assistant.photoContext', {
+      crop: diagnosis.cropName ?? t('ai.disease.cropPlaceholder'),
+      observation:
+        diagnosis.status === 'uncertain'
+          ? t('ai.disease.status.uncertain')
+          : diagnosis.result.label,
+    });
+
   return (
     <View className="gap-4">
       {uid && consentLoaded && !consented ? (
@@ -208,14 +289,52 @@ function DiseaseCheck() {
       <Card className="gap-3">
         <AppText variant="subtitle">{t('ai.disease.title')}</AppText>
         <AppText variant="caption">{t('ai.disease.subtitle')}</AppText>
-        <TextField
+        <AutoSuggestField
           label={t('ai.disease.cropLabel')}
           placeholder={t('ai.disease.cropPlaceholder')}
           value={cropName}
           onChangeText={setCropName}
+          items={CROP_SUGGESTIONS}
           maxLength={100}
           editable={consented}
+          testID="ai-crop-input"
         />
+        <View className="flex-row items-end gap-2">
+          <View className="flex-1">
+            <TextField
+              label={t('ai.disease.questionLabel')}
+              placeholder={t('ai.disease.questionPlaceholder')}
+              value={farmerQuestion}
+              onChangeText={setFarmerQuestion}
+              maxLength={300}
+              multiline
+              editable={consented}
+              style={{ lineHeight: 22, minHeight: 64 }}
+              testID="ai-question-input"
+            />
+          </View>
+          <VoiceMicButton
+            locale={locale}
+            disabled={!consented}
+            onResult={(text) => setFarmerQuestion(text.slice(0, 300))}
+            testID="ai-question-mic"
+          />
+        </View>
+        <View className="gap-2">
+          <AppText variant="label">{t('ai.disease.quickTitle')}</AppText>
+          <View className="flex-row flex-wrap gap-2">
+            {DISEASE_QUICK_KEYS.map((key) => (
+              <Button
+                key={key}
+                label={t(key)}
+                variant="outline"
+                className="min-h-11"
+                disabled={!consented}
+                onPress={() => setFarmerQuestion(t(key))}
+              />
+            ))}
+          </View>
+        </View>
         <View className="flex-row gap-2">
           <View className="flex-1">
             <Button
@@ -264,7 +383,13 @@ function DiseaseCheck() {
         ) : null}
       </Card>
 
-      {result ? <DiagnosisCard diagnosis={result} /> : null}
+      {result ? (
+        <DiagnosisCard
+          diagnosis={result}
+          autoRead={autoRead}
+          onFollowUp={() => onFollowUp(followUpContext(result))}
+        />
+      ) : null}
 
       <AppText variant="subtitle">{t('ai.disease.historyTitle')}</AppText>
       {history.isPending ? <StateView state="loading" /> : null}
@@ -283,8 +408,23 @@ function DiseaseCheck() {
           <AppText variant="label">{item.cropName ?? t('ai.disease.cropPlaceholder')}</AppText>
           <AppText variant="caption">{new Date(item.createdAt).toLocaleString()}</AppText>
           <AppText>{item.status === 'uncertain' ? t('ai.disease.status.uncertain') : item.result.label}</AppText>
-          <View className="flex-row gap-2">
+          <View className="flex-row flex-wrap gap-2">
             <Button label={t('ai.disease.view')} variant="outline" onPress={() => setResult(item)} />
+            <SpeakButton
+              text={spokenDiagnosisSummary(
+                [
+                  item.status === 'uncertain' ? t('ai.disease.status.uncertain') : item.result.label,
+                  item.guidance,
+                ],
+                locale,
+                t('ai.disease.notice'),
+              )}
+            />
+            <Button
+              label={t('ai.disease.followUp')}
+              variant="outline"
+              onPress={() => onFollowUp(followUpContext(item))}
+            />
             <Button
               label={t('ai.disease.delete')}
               variant="danger"
@@ -298,14 +438,43 @@ function DiseaseCheck() {
   );
 }
 
-function DiagnosisCard({ diagnosis }: { diagnosis: Diagnosis }) {
-  const { t } = useTranslation();
+function DiagnosisCard({
+  diagnosis,
+  autoRead,
+  onFollowUp,
+}: {
+  diagnosis: Diagnosis;
+  autoRead: boolean;
+  onFollowUp: () => void;
+}) {
+  const { t, locale } = useTranslation();
+  const { speak } = useVoiceOutput();
+  const spokenRef = useRef<string | null>(null);
   const statusKey =
     diagnosis.status === 'uncertain'
       ? 'ai.disease.status.uncertain'
       : diagnosis.status === 'possible'
         ? 'ai.disease.status.possible'
         : 'ai.disease.status.likely';
+  const spokenText = spokenDiagnosisSummary(
+    [
+      t('ai.disease.resultTitle'),
+      t(statusKey),
+      diagnosis.status !== 'uncertain' ? diagnosis.result.label : null,
+      diagnosis.result.alternatives.length > 0
+        ? `${t('ai.disease.alternatives')}: ${diagnosis.result.alternatives.join(', ')}`
+        : null,
+      diagnosis.guidance,
+    ],
+    locale,
+    t('ai.disease.notice'),
+  );
+
+  useEffect(() => {
+    if (!autoRead || spokenRef.current === diagnosis.id) return;
+    spokenRef.current = diagnosis.id;
+    speak(spokenText, locale);
+  }, [autoRead, diagnosis.id, locale, speak, spokenText]);
 
   return (
     <Card className="gap-2">
@@ -324,17 +493,28 @@ function DiagnosisCard({ diagnosis }: { diagnosis: Diagnosis }) {
           <AppText variant="caption">{t('ai.disease.tips')}</AppText>
         </View>
       ) : null}
+      <View className="flex-row flex-wrap gap-2">
+        <SpeakButton text={spokenText} />
+        <Button label={t('ai.disease.followUp')} variant="outline" onPress={onFollowUp} />
+      </View>
       <AppText variant="caption">{t('ai.disease.notice')}</AppText>
     </Card>
   );
 }
 
-function Assistant() {
+function Assistant({
+  autoRead,
+  initialDraft,
+}: {
+  autoRead: boolean;
+  initialDraft: string | null;
+}) {
   const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
+  const { speak } = useVoiceOutput();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(initialDraft ?? '');
   const [sending, setSending] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [failedDraft, setFailedDraft] = useState<string | null>(null);
@@ -381,6 +561,12 @@ function Assistant() {
       setConversationId(response.conversation.id);
       setMessages(response.conversation.messages);
       setDraft('');
+      if (autoRead) {
+        const lastReply = [...response.conversation.messages]
+          .reverse()
+          .find((message) => message.role === 'assistant');
+        if (lastReply) speak(spokenSummary(lastReply.text, locale), locale);
+      }
       void queryClient.invalidateQueries({ queryKey: ['ai', 'conversations'] });
     } catch (error) {
       setErrorKey(aiErrorKey(codeOf(error)));
@@ -408,6 +594,11 @@ function Assistant() {
                 <AppText variant="caption" className={message.role === 'user' ? 'text-white' : ''}>
                   {new Date(message.createdAt).toLocaleTimeString()}
                 </AppText>
+                {message.role === 'assistant' ? (
+                  <View className="mt-2">
+                    <SpeakButton text={spokenSummary(message.text, locale)} variant="ghost" />
+                  </View>
+                ) : null}
               </View>
             ))
           )}
@@ -416,15 +607,41 @@ function Assistant() {
         {failedDraft ? (
           <Button label={t('ai.assistant.retry')} variant="outline" onPress={() => void send(failedDraft)} />
         ) : null}
-        <TextField
-          label={t('ai.assistant.messageLabel')}
-          placeholder={t('ai.assistant.placeholder')}
-          value={draft}
-          onChangeText={setDraft}
-          multiline
-          maxLength={1000}
-          style={{ lineHeight: 24, minHeight: 72 }}
-        />
+        {messages.length === 0 ? (
+          <View className="gap-2">
+            <AppText variant="label">{t('ai.assistant.quickTitle')}</AppText>
+            <View className="flex-row flex-wrap gap-2">
+              {ASSISTANT_CHIP_KEYS.map((key) => (
+                <Button
+                  key={key}
+                  label={t(key)}
+                  variant="outline"
+                  className="min-h-11"
+                  onPress={() => setDraft(t(key))}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+        <View className="flex-row items-end gap-2">
+          <View className="flex-1">
+            <TextField
+              label={t('ai.assistant.messageLabel')}
+              placeholder={t('ai.assistant.placeholder')}
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              maxLength={1000}
+              style={{ lineHeight: 24, minHeight: 72 }}
+              testID="ai-assistant-input"
+            />
+          </View>
+          <VoiceMicButton
+            locale={locale}
+            onResult={(text) => setDraft(text.slice(0, 1000))}
+            testID="ai-assistant-mic"
+          />
+        </View>
         <Button
           label={sending ? t('ai.assistant.sending') : t('ai.assistant.send')}
           loading={sending}

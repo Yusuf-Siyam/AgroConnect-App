@@ -34,7 +34,10 @@
       [
         "expo-localization",
         {
-          "supportedLocales": ["bn", "en"],
+          "supportedLocales": [
+            "bn",
+            "en"
+          ],
           "supportsRTL": false
         }
       ],
@@ -51,7 +54,8 @@
           "photosPermission": "Allow AgroConnect to choose crop photos for AI disease checks.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-speech-recognition"
     ],
     "experiments": {
       "typedRoutes": true

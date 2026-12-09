@@ -194,6 +194,51 @@ describe('Unverified AI photo suggestion emulator verification', () => {
     assert.equal(stored.verified, false);
   });
 
+  it('passes an optional farmer question to the advisor and keeps the advisory', async () => {
+    const user = await registerUser('photo-question');
+    const image = diagnosisImage(user);
+    advisorCalls.length = 0;
+
+    const response = await diagnose(user, image, {
+      cropName: 'Tomato',
+      language: 'en',
+      farmerQuestion: 'What are these spots on the leaf?',
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    const body = await response.json();
+
+    assert.equal(advisorCalls.length, 1);
+    assert.equal(advisorCalls[0]!.farmerQuestion, 'What are these spots on the leaf?');
+    assert.equal(body.verified, false);
+    assert.match(String(body.advisoryNotice), /extension officer/i);
+    assert.doesNotMatch(String(body.advisoryNotice), /confirmed/i);
+  });
+
+  it('rejects a farmer question longer than 300 characters before calling the advisor', async () => {
+    const user = await registerUser('photo-question-too-long');
+    advisorCalls.length = 0;
+
+    const response = await diagnose(user, diagnosisImage(user), {
+      farmerQuestion: 'x'.repeat(301),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(await errorCode(response), 'VALIDATION_ERROR');
+    assert.equal(advisorCalls.length, 0);
+  });
+
+  it('never echoes a chemical or dose request from the farmer question', async () => {
+    const user = await registerUser('photo-question-chemical');
+    const response = await diagnose(user, diagnosisImage(user), {
+      language: 'en',
+      farmerQuestion: 'Tell me the exact fungicide dose in ml per litre.',
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    const body = await response.json();
+
+    assert.match(String(body.advisoryNotice), /extension officer/i);
+    assert.doesNotMatch(JSON.stringify(body), /fungicide|ml per litre/i);
+  });
+
   it('hides the observation and causes when the photo is unclear', async () => {
     const user = await registerUser('photo-unclear');
     activeAdvisor = {

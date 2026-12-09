@@ -66,6 +66,8 @@ export type PlantPhotoAdvice = {
 
 export type PlantPhotoAdviceInput = CropDiseaseInput & {
   language: AiLanguage;
+  /** Optional farmer question to focus the unverified suggestion. */
+  farmerQuestion?: string;
 };
 
 /** Injected only by tests; production uses Gemini or the existing classifier adapter. */

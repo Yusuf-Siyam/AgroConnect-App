@@ -54,6 +54,8 @@ export const diagnoseSchema = z
     image: diagnoseImageSchema,
     cropName: z.string().trim().min(1).max(100).optional(),
     language: aiLanguageSchema.optional(),
+    /** Optional farmer question about the same photo, e.g. "What are these spots?" */
+    farmerQuestion: z.string().trim().min(1).max(300).optional(),
   })
   .strict();
 

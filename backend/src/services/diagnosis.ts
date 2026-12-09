@@ -296,6 +296,7 @@ export async function createDiagnosis(
     mimeType: prepared.mimeType,
     language,
     ...(input.cropName ? { cropName: input.cropName } : {}),
+    ...(input.farmerQuestion ? { farmerQuestion: input.farmerQuestion } : {}),
   });
 
   const status = statusForAdvice(advice);

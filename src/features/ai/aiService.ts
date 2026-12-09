@@ -56,6 +56,7 @@ export function submitDiagnosis(input: {
   image: Diagnosis['image'];
   language: 'bn' | 'en';
   cropName?: string;
+  farmerQuestion?: string;
 }): Promise<Diagnosis> {
   // A real Gemini image request can take close to a minute; keep the app from
   // timing out before the backend's 90s vision timeout completes.
