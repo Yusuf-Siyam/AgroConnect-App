@@ -261,7 +261,9 @@ Current:
 /api/product-batches /api/emergency-listings /api/group-purchases
 
 Phase 11 deferred by owner (not mounted):
-/api/market/prediction (STEP 6)  voice assistant adapters (STEP 8, no new route)  offline cache (STEP 7, client-only)
+/api/market/prediction (STEP 6)  offline cache (STEP 7, client-only)
+
+Voice assistant adapters (scoped STEP 8 add-on) mount no new API route; they extend `/api/ai` and the existing farmer AI screen.
 
 Deferred, not mounted:
 /api/users /api/payments
@@ -543,9 +545,9 @@ Implement individually:
 - [x] Group buying (STEP 5)
 - [ ] Crop price prediction — **DEFERRED by owner** (STEP 6 not started)
 - [ ] Offline mode — **DEFERRED by owner** (STEP 7 not started)
-- [ ] Voice assistant — **DEFERRED by owner** (STEP 8 not started)
+- [x] Voice assistant — scoped add-on implemented (free Web Speech/expo-speech/expo-speech-recognition adapters, photo-question Q&A, Listen/Stop and editable mic dictation)
 
-**Result:** partial Phase 11 delivery complete. Reputation, harvest, traceability, emergency listings, and group buying are implemented with backend-owned writes, Firestore rules/indexes, tests, and mobile UI. Price prediction, offline mode, and voice assistant are intentionally deferred by owner scope change after STEP 5; they are not complete.
+**Result:** partial Phase 11 delivery plus the scoped voice-assistant add-on. Reputation, harvest, traceability, emergency listings, group buying and the free voice/suggestion add-on are implemented with backend-owned writes, Firestore rules/indexes, tests, and mobile UI. Price prediction and offline mode remain intentionally deferred by owner scope change after STEP 5; they are not complete. Native STT requires a development build and real-device Bangla speech quality is UNVERIFIED (see `RUN.md`).
 
 ### Phase 12 - Admin and Deployment
 - [ ] Admin dashboard

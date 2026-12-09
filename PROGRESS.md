@@ -1623,3 +1623,54 @@ Real Firebase was not modified or exercised here, and emulators do not enforce c
 - **Tests added:** `src/config/apiBaseUrl.test.ts`, `src/services/cloudinaryUploadPayload.test.ts`, `src/features/farmer/uploadStatus.test.ts`, `src/features/ai/photoStatusState.test.ts`, extra data-URI cases in `src/features/ai/diagnosisImage.test.ts`, updated backend health assertions in `backend/src/app.test.ts`, and expanded development CORS assertions in `backend/src/config/cors.test.ts`.
 - **Verification:** `npx tsc --noEmit` PASS; `node_modules/.bin/tsc -p backend/tsconfig.json --noEmit` PASS; `npm run lint` PASS; `npm run check:i18n` PASS (121 TSX files); `npm run test:mobile` PASS (194 tests / 45 suites); `npm test --prefix backend` PASS (96 tests / 25 suites); `npm run test:emulators` PASS (20 suites / 147 tests, exit code 0); `npx expo export --platform web` PASS; `backend/dist` rebuilt with `cloudinaryConfigured`/`photoAdviceConfigured`; `git diff --check` PASS.
 - **Notes:** no Phase 07B/11/12 work, no fake data/prices/payment buttons, and no `.env` value, key or secret was opened, printed or committed. Real Firebase, physical-device camera/gallery picking, real Cloudinary uploads and EAS remain unverified.
+
+## Scoped fix - Buyer/farmer chat visibility and index safety (2026-12-07)
+
+- **Root causes:** chat and notification reads still depended on compound Firestore indexes (`participants + updatedAt`, `type + updatedAt`, `userId + createdAt`, `userId + readAt`). On a real project with a pending/missing index those listeners fail with `FAILED_PRECONDITION`, leaving empty lists. The header Messages icon had no unread badge, buyer order detail had no farmer-chat entry, chat errors had no Retry action, and the chat thread showed no localized counterparty role or explicit latest-message scroll.
+- **Index-safe reads:** backend `listChats`, `listNotifications`, `getUnreadNotificationCount` and `markAllNotificationsRead` now use one single-field equality/array-contains query and filter, sort and paginate in memory with an id tie-breaker. Mobile `useChats`, `useNotifications` and `useMessages` use single-field listeners; message ordering remains `createdAt asc`. Removed the obsolete chat/notification composite index definitions from `firebase/firestore.indexes.json`.
+- **Buyer visibility:** added `totalUnreadChatCount` and a role-aware badge on the DashboardHeader Messages icon, `buyerFarmerChatTargetForOrder` plus a localized "Message farmer" action on buyer order detail, localized counterparty name/role on the thread, and auto-scroll to the newest message. The deterministic `bf_{buyerId}_{farmerId}` route and transporter gating are unchanged.
+- **Errors and read sync:** chat/notification listener errors and notification-center REST errors now render a Retry state instead of a silent empty list. Notification taps still validate role-aware deep links and mark the item read; opening the thread marks chat unread counts read, clearing both the Messages badge and the buyer's chat unread counter.
+- **Tests added:** `src/features/chat/unreadChatCount.test.ts`, `src/features/chat/recentOrder.test.ts`, `src/features/buyer/orderChatAccess.test.ts`, a buyer `chat_message` deep-link case in `notificationRouting.test.ts`, and `backend/tests/buyerFarmerChat.emulator.test.ts`. The emulator test creates a real product/order, opens the deterministic farmer chat from `sellerIds[0]`, sends a farmer message, verifies buyer unread `1` and a text-free notification with target `/chat/bf_...`, marks the chat and notification read, then sends the buyer reply and verifies both message order and farmer unread.
+
+### Verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Backend typecheck | `npm run typecheck --prefix backend` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS (only env key names are logged, never values). |
+| i18n check | `npm run check:i18n` | PASS — 121 TSX files have no literal user-facing strings. |
+| Mobile tests | `npm run test:mobile` | PASS — 203 tests / 48 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 96 tests / 25 suites, 0 failures. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 21 suites / 148 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. |
+| Compiled backend build | `npm run build --prefix backend` | PASS — `backend/dist` rebuilt from the updated chat/notification services. |
+
+`git diff --check` is clean. No `.env` value, credential, key, secret or user image was opened, printed or committed. Real Firebase index deployment and production index state remain `UNVERIFIED` because emulators do not enforce `firebase/firestore.indexes.json`. Nothing was pushed.
+
+## Scoped add-on - Free voice assistant, photo Q&A and agro auto-suggestions (2026-12-09)
+
+- **Scope:** implemented the user-requested voice/Q&A/suggestion add-on without starting Phase 12, deferred Phase 07B, or deferred Phase 11 STEP 6 (price prediction) / STEP 7 (offline cache). No paid speech or AI vendor was added and no credential/key file was read, printed or committed.
+- **Free speech adapters:** `src/features/ai/voice/voiceSupport.ts` (pure environment support), `voiceInput.ts` (browser Web Speech API on web and a lazy `require('expo-speech-recognition')` on native inside `try/catch`), `voiceOutput.ts` (`speechSynthesis` on web and lazy `expo-speech` on mobile), `useVoiceInput.ts`, `voiceInputErrors.ts` and `voiceText.ts` (Markdown stripping, percentage/certainty sanitization and the localized extension-officer advisory). No microphone permission is requested at app startup; removing or missing the native module falls back to typing with a localized message instead of crashing Expo Go.
+- **Photo Q&A:** `POST /api/ai/diagnose` now accepts optional `farmerQuestion` (`z.string().trim().min(1).max(300).optional()`), passes it to the diagnosis service and Gemini vision prompt as clearly labelled untrusted context, and keeps the existing strict schema, `UNSAFE_ADVICE_PATTERNS` output guard, unverified/possible wording and extension-officer notice. Mobile adds a question field with mic dictation, four quick-question chips, Listen/Stop on the result and every history card, an optional off-by-default "read AI replies aloud" toggle, and "Ask follow-up about this photo" that opens the Assistant tab with safe, localized observation context in the editable draft (never auto-sent).
+- **Assistant:** mic next to the composer fills the editable input without sending, starter question chips appear when the thread is empty, and every assistant bubble has Listen/Stop. Speech stops on a new utterance and on screen unmount; a shared speaking store keeps all Listen/Stop labels in sync.
+- **Auto-suggestions:** added `src/constants/agroSuggestions.ts` (all 64 districts, 56 crops, 12 products, 48 varieties plus Bangla/English/Banglish aliases) and pure `src/utils/suggestions.ts` (`filterSuggestions` prefix-before-substring ranking, dedupe, dynamic merging). Added `src/components/common/AutoSuggestField.tsx` (same visual language as `TextField`, floating dropdown, quick chips, `keyboardShouldPersistTaps="handled"`, accessible 44px+ targets, free text never blocked) and wired it only to non-sensitive fields: product Bangla/English name, district and variety; farmer AI crop; harvest crop; farmer market crop/district (merged with backend `availableCrops`/`availableDistricts`); weather district; buyer marketplace search and filter district; profile district; checkout district. District fields store the English value so existing backend filters keep working, while dropdown/chips remain bilingual. Passwords, emails, phones, batch numbers and delivery codes were not touched.
+- **Tests added:** `src/utils/suggestions.test.ts` (Bangla/English/Banglish, prefix priority, dynamic dedupe, empty query, 64 districts), `src/features/ai/voice/voiceText.test.ts` (Markdown strip, officer advisory, no confirmed/diagnosed/percentages in both locales, bounded output), `src/features/ai/voice/voiceSupport.test.ts` (unsupported-environment fallback), backend `diagnoseSchema` accept/max-300/reject cases in `backend/src/services/diagnosis.test.ts`, a Gemini prompt `farmerQuestion` safety case in `backend/src/providers/geminiVision.test.ts`, and emulator cases for pass-through, over-300 rejection and chemical-request non-echo in `backend/tests/photoAdvice.emulator.test.ts`.
+- **Dependencies:** `npx expo install expo-speech expo-speech-recognition` added SDK 58-matched `expo-speech ~58.0.4` and `expo-speech-recognition ^58.2.0`; `app.json` includes the `expo-speech-recognition` config plugin. `expo-speech` works in Expo Go where a system voice exists; native dictation needs a development build (`npx expo run:android` / `npx expo run:ios`).
+- **Notes:** UI copy was added to both `src/locales/en.ts` and `src/locales/bn.ts`. Real browser microphone permission, actual Bangla voice quality, native speech recognition and physical-device behavior remain UNVERIFIED; Chrome/Edge and a development build are the supported manual paths. `RUN.md` now documents the smoke test and troubleshooting. Nothing was pushed.
+
+### Verification record
+
+| Gate | Command | Result |
+|---|---|---|
+| Root typecheck | `npx tsc --noEmit` | PASS (no diagnostics). |
+| Backend typecheck | `npm run typecheck --prefix backend` | PASS (no diagnostics). |
+| Lint | `npm run lint` | PASS. Only `.env` key names are logged, never values. |
+| i18n check | `npm run check:i18n` | PASS — 124 TSX files have no literal user-facing strings. |
+| Mobile tests | `npm run test:mobile` | PASS — 220 tests / 51 suites, 0 failures. |
+| Backend unit tests | `npm test --prefix backend` | PASS — 97 tests / 25 suites, 0 failures. |
+| Full emulator suite | `JAVA_HOME=/tmp/opencode/jdk21 PATH=/tmp/opencode/jdk21/bin:$PATH npm run test:emulators` | PASS — 21 suites / 151 tests, 0 failures, ending in `[emulator-tests] All emulator test suites passed`. Added photoAdvice cases (farmer question pass-through, >300 rejection, chemical non-echo) passed 8/8 in that suite. |
+| Compiled backend build | `npm run build --prefix backend` | PASS — `backend/dist` rebuilt with the optional `farmerQuestion` prompt path. |
+| Web export | `npx expo export --platform web --output-dir /tmp/agroconnect-voice-web-check` | PASS — export completed; the temporary directory was removed. |
+| Whitespace | `git diff --check` | PASS (no output). |
+
+Real browser microphone permission, actual Bangla TTS/STT quality on physical devices, native dictation, real Gemini account behavior and EAS remain `UNVERIFIED`. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
