@@ -122,10 +122,17 @@ export async function getProduct(productId: string): Promise<Product | null> {
   return parseStoredProduct(snapshot.data());
 }
 
+export async function isHiddenByModeration(productId: string): Promise<boolean> {
+  const { firestore } = getFirebaseAdmin();
+  const snapshot = await firestore.collection('productModerations').doc(productId).get();
+  if (!snapshot.exists) return false;
+  return ['hidden', 'rejected'].includes(String(snapshot.get('status')));
+}
+
 /** Buyer-facing product detail: drafts, deleted and hidden products never leak. */
 export async function requirePublicProduct(productId: string): Promise<PublicProduct> {
   const product = await getProduct(productId);
-  if (!product || product.status !== 'active' || product.deleted) {
+  if (!product || product.status !== 'active' || product.deleted || (await isHiddenByModeration(productId))) {
     throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
   }
   const { getActiveEmergencyListingForProduct } = await import('./emergencyListing.js');

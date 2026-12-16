@@ -239,13 +239,20 @@ service cloud.firestore {
       }
     }
 
-    // ---------- Reports ----------
+    // ---------- Reports and Phase 12 governance ----------
+    // Complaints are submitted through /api/reports; raw client writes are denied.
     match /reports/{reportId} {
       allow read: if isAdmin() || ownsField('reporterId');
-      allow create: if signedIn()
-                    && hasTimestamps()
-                    && request.resource.data.reporterId == request.auth.uid;
-      allow update, delete: if isAdmin();
+      allow write: if false;
+    }
+
+    // Moderation state and audit records are backend-only and read via /api/admin.
+    match /productModerations/{productId} {
+      allow read, write: if false;
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow read, write: if false;
     }
 
     // Everything else is denied by default.

@@ -25,10 +25,12 @@ const testFiles = [
   'backend/tests/phase11-batch.emulator.test.ts',
   'backend/tests/phase11-emergency.emulator.test.ts',
   'backend/tests/phase11-group.emulator.test.ts',
+  'backend/tests/phase11-prediction.emulator.test.ts',
   'backend/tests/phaseUploads.emulator.test.ts',
   'backend/tests/photoAdvice.emulator.test.ts',
   'backend/tests/buyerContracts.emulator.test.ts',
   'backend/tests/buyerFarmerChat.emulator.test.ts',
+  'backend/tests/phase12-admin.emulator.test.ts',
 ];
 
 for (const testFile of testFiles) {

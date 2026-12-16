@@ -5,7 +5,7 @@ import type { CategoryResponse, FarmerProfile, RatingSummary } from '../types/ma
 import type { ProductListResponse } from '../types/product';
 import type { MarketplaceQuery } from '../validators/marketplace';
 import { getActiveEmergencyListingForProduct } from './emergencyListing';
-import { parseStoredProduct } from './product';
+import { isHiddenByModeration, parseStoredProduct } from './product';
 import { getEffectiveProductPrice } from './pricing';
 import { getFarmerReputation } from './reputation';
 
@@ -51,9 +51,13 @@ export async function listMarketplaceProducts(query: MarketplaceQuery): Promise<
         .includes(needle);
     });
 
+  const moderationFlags = await Promise.all(
+    candidates.map(async (product) => ({ product, hidden: await isHiddenByModeration(product.id) })),
+  );
+
   const products = (
     await Promise.all(
-      candidates.map(async (product) => {
+      moderationFlags.filter((entry) => !entry.hidden).map(async ({ product }) => {
         const listing = await getActiveEmergencyListingForProduct(product.id);
         const effective = getEffectiveProductPrice(product, listing);
         return {
@@ -117,9 +121,12 @@ export async function getPublicFarmerProfile(farmerId: string): Promise<FarmerPr
   // Single equality only; active/deleted are filtered in memory so a pending
   // sellerId+deleted+status composite index cannot break the profile endpoint.
   const activeProducts = await productsCollection().where('sellerId', '==', farmerId).get();
-  const productCount = activeProducts.docs.filter(
-    (document) => document.get('deleted') !== true && document.get('status') === 'active',
-  ).length;
+  let productCount = 0;
+  for (const document of activeProducts.docs) {
+    if (document.get('deleted') === true || document.get('status') !== 'active') continue;
+    if (await isHiddenByModeration(document.id)) continue;
+    productCount += 1;
+  }
 
   const profile: FarmerProfile = {
     id: farmerId,

@@ -44,6 +44,10 @@ function toIsoString(value: StoredProfile['createdAt']): string | undefined {
   return undefined;
 }
 
+export function parseStoredProfile(data: unknown): UserProfileResponse {
+  return serializeProfile(data as StoredProfile);
+}
+
 function serializeProfile(data: StoredProfile): UserProfileResponse {
   const parsed = userProfileSchema.parse({
     ...data,

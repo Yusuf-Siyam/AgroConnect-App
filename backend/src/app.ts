@@ -25,6 +25,7 @@ import { createGroupPurchasesRouter } from './routes/groupPurchases';
 import { createProductBatchesRouter } from './routes/productBatches';
 import { createProductsRouter } from './routes/products';
 import { createReputationRouter } from './routes/reputation';
+import { createReportsRouter } from './routes/reports';
 import { createReviewsRouter } from './routes/reviews';
 import { createUploadsRouter } from './routes/uploads';
 import { createWeatherRouter } from './routes/weather';
@@ -88,6 +89,7 @@ export function createApp(options: AppOptions = {}) {
   app.use('/api/weather', createWeatherRouter());
   app.use('/api/market', createMarketRouter());
   app.use('/api/reputation', createReputationRouter());
+  app.use('/api/reports', createReportsRouter());
   app.use('/api/admin', createAdminRouter());
 
   app.use(notFoundHandler);
