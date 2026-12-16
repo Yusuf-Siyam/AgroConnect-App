@@ -1,6 +1,11 @@
 import { create as createApiClient, isAxiosError } from 'axios';
 
 import { env } from '@/config/env';
+import {
+  createOfflineWriteError,
+  isWriteBlocked,
+  isWriteMethod,
+} from '@/features/offline/networkStatus';
 import type { UserProfile } from '@/types/user';
 
 type TokenProvider = () => Promise<string | null>;
@@ -33,6 +38,10 @@ export const api = createApiClient({
 });
 
 api.interceptors.request.use(async (config) => {
+  if (isWriteMethod(config.method) && isWriteBlocked()) {
+    throw createOfflineWriteError(config.method);
+  }
+
   const token = await tokenProvider();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

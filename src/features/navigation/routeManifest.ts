@@ -11,6 +11,7 @@ export const ROLE_ROUTE_MANIFEST: Record<Role, readonly string[]> = {
     '/farmer/emergency',
     '/farmer/groups',
     '/farmer/groups/[id]',
+    '/farmer/guides',
     '/farmer/harvest',
     '/farmer/harvest/[id]',
     '/farmer/harvest/new',
@@ -50,7 +51,15 @@ export const ROLE_ROUTE_MANIFEST: Record<Role, readonly string[]> = {
     '/transporter/jobs',
     '/transporter/profile',
   ],
-  admin: ['/admin'],
+  admin: [
+    '/admin',
+    '/admin/users',
+    '/admin/products',
+    '/admin/reports',
+    '/admin/orders',
+    '/admin/analytics',
+    '/admin/security',
+  ],
 };
 
 /** Every destination shown in the farmer More tools hub. */
@@ -59,6 +68,7 @@ export const FARMER_MORE_HREFS = [
   '/farmer/analytics',
   '/farmer/weather',
   '/farmer/market',
+  '/farmer/guides',
   '/farmer/harvest',
   '/farmer/batches',
   '/farmer/emergency',

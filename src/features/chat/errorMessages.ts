@@ -20,6 +20,8 @@ export function chatErrorKey(code?: string): TranslationKey {
       return 'chat.error.userNotFound';
     case 'NETWORK_ERROR':
       return 'error.network';
+    case 'OFFLINE_WRITE_BLOCKED':
+      return 'error.offlineWriteBlocked';
     default:
       return 'error.generic';
   }

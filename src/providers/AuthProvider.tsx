@@ -28,7 +28,9 @@ import {
   setUnauthorizedHandler,
   type ProfileUpdate,
 } from '@/services/api';
+import { assertOnlineForWrite } from '@/features/offline/networkStatus';
 import { getFirebase } from '@/services/firebase';
+import { clearOfflineCache } from '@/services/offlineCache';
 import type { Locale } from '@/types/locale';
 import type { Role, UserProfile } from '@/types/user';
 
@@ -227,6 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // The local session is still cleared even if Firebase cannot be reached.
     }
+    await clearOfflineCache();
     userRef.current = null;
     setFirebaseUser(null);
     setProfile(null);
@@ -381,6 +384,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await runAuthAction(async () => {
       await signOutUser();
+      await clearOfflineCache();
       userRef.current = null;
       setFirebaseUser(null);
       setProfile(null);
@@ -410,6 +414,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return remote;
         }
 
+        assertOnlineForWrite('profile');
         const { firestore } = getFirebase();
         await updateDoc(doc(firestore, 'users', user.uid), {
           ...values,

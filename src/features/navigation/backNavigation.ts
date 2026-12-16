@@ -43,6 +43,7 @@ const FARMER_MORE_PATHS = new Set([
   '/farmer/batches',
   '/farmer/emergency',
   '/farmer/groups',
+  '/farmer/guides',
   '/farmer/harvest',
   '/farmer/inventory',
   '/farmer/market',

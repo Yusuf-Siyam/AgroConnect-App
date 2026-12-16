@@ -43,6 +43,8 @@ export function aiErrorKey(code?: string): TranslationKey {
       return 'ai.error.duplicate';
     case 'NETWORK_ERROR':
       return 'error.network';
+    case 'OFFLINE_WRITE_BLOCKED':
+      return 'error.offlineWriteBlocked';
     default:
       return 'error.generic';
   }

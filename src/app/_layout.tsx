@@ -1,23 +1,18 @@
 import '../../global.css';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotificationBridge } from '@/components/chat/NotificationBridge';
+import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { SplashScreen } from '@/components/common/SplashScreen';
 import { AndroidBackHandler } from '@/components/navigation/AndroidBackHandler';
 import { AppLocaleProvider } from '@/providers/AppLocaleProvider';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { LanguagePreferenceSync } from '@/providers/LanguagePreferenceSync';
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { retry: 1, staleTime: 30_000 },
-    mutations: { retry: 0 },
-  },
-});
+import { queryClient, queryPersistenceOptions } from '@/services/offlineCache';
 
 function AppNavigator() {
   const { status } = useAuth();
@@ -48,21 +43,25 @@ function AppNavigator() {
 function RootContent() {
   const { status } = useAuth();
 
-  if (status === 'loading') return <SplashScreen />;
-
   return (
     <>
-      <LanguagePreferenceSync />
-      <NotificationBridge />
-      <AppNavigator />
-      <AndroidBackHandler />
+      <OfflineBanner />
+      {status === 'loading' ? <SplashScreen /> : null}
+      {status !== 'loading' ? (
+        <>
+          <LanguagePreferenceSync />
+          <NotificationBridge />
+          <AppNavigator />
+          <AndroidBackHandler />
+        </>
+      ) : null}
     </>
   );
 }
 
 export default function RootLayout() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={queryPersistenceOptions}>
       <AppLocaleProvider>
         <AuthProvider>
           <SafeAreaProvider>
@@ -71,6 +70,6 @@ export default function RootLayout() {
           </SafeAreaProvider>
         </AuthProvider>
       </AppLocaleProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   );
 }

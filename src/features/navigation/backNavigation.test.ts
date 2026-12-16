@@ -101,6 +101,7 @@ describe('More tools back navigation', () => {
     '/farmer/batches',
     '/farmer/emergency',
     '/farmer/groups',
+    '/farmer/guides',
     '/farmer/harvest',
     '/farmer/inventory',
     '/farmer/market',

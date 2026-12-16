@@ -24,6 +24,7 @@ export function validationKey(message: string | undefined): TranslationKey {
 const apiErrorKeys: Record<string, TranslationKey> = {
   'api/not-configured': 'error.apiNotConfigured',
   NETWORK_ERROR: 'error.network',
+  OFFLINE_WRITE_BLOCKED: 'error.offlineWriteBlocked',
   VALIDATION_ERROR: 'error.productValidation',
   INVALID_IMAGE_URL: 'error.imageType',
   PRODUCT_IMAGE_REQUIRED: 'error.productImageRequiredActive',

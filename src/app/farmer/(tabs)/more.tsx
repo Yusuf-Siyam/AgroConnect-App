@@ -26,6 +26,7 @@ export default function FarmerMoreScreen() {
         { href: '/farmer/analytics', label: t('farmer.more.analytics'), icon: 'bar-chart-outline' },
         { href: '/farmer/weather', label: t('farmer.more.weather'), icon: 'partly-sunny-outline' },
         { href: '/farmer/market', label: t('farmer.more.market'), icon: 'trending-up-outline' },
+        { href: '/farmer/guides' as Href, label: t('farmer.more.guides'), icon: 'book-outline' },
       ],
     },
     {
