@@ -64,9 +64,20 @@ describe('role tab manifests', () => {
     }
   }
 
-  it('admin menu resolves to a real route file', () => {
-    assert.equal(routeExists('/admin'), true);
-  });
+  for (const path of [
+    '/admin',
+    '/admin/users',
+    '/admin/products',
+    '/admin/reports',
+    '/admin/orders',
+    '/admin/analytics',
+    '/admin/security',
+  ]) {
+    it(`admin path ${path} resolves and is guarded`, () => {
+      assert.equal(routeExists(path), true);
+      assert.equal(isKnownRolePath('admin', path), true);
+    });
+  }
 
   it('farmer tabs no longer hide tool routes', () => {
     const source = readFileSync(join(componentsRoot, 'FarmerTabs.tsx'), 'utf8');

@@ -7,6 +7,7 @@ const FARMER_PATHS = [
   '/farmer/analytics',
   '/farmer/weather',
   '/farmer/market',
+  '/farmer/guides',
   '/farmer/harvest',
   '/farmer/batches',
   '/farmer/emergency',
@@ -79,6 +80,40 @@ describe('resolveRouteAccess', () => {
         role: 'buyer',
       }),
       { kind: 'redirectHome', href: '/buyer' },
+    );
+  });
+
+  it('allows an admin to open every governance screen', () => {
+    for (const pathname of [
+      '/admin',
+      '/admin/users',
+      '/admin/products',
+      '/admin/reports',
+      '/admin/orders',
+      '/admin/analytics',
+      '/admin/security',
+    ]) {
+      assert.deepEqual(
+        resolveRouteAccess({
+          status: 'authenticated',
+          expectedRole: 'admin',
+          pathname,
+          role: 'admin',
+        }),
+        { kind: 'allow' },
+      );
+    }
+  });
+
+  it('reports an unknown admin path as not found', () => {
+    assert.deepEqual(
+      resolveRouteAccess({
+        status: 'authenticated',
+        expectedRole: 'admin',
+        pathname: '/admin/unknown',
+        role: 'admin',
+      }),
+      { kind: 'notFound' },
     );
   });
 

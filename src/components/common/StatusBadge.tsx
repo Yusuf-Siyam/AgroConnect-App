@@ -7,6 +7,8 @@ import { useTranslation, type TranslationKey } from '@/i18n';
 
 const GROUP_STATUSES = ['open', 'successful', 'failed', 'cancelled'] as const;
 const PRODUCT_STATUSES = ['draft', 'active', 'out_of_stock'] as const;
+const MODERATION_STATUSES = ['pending', 'approved', 'hidden', 'rejected'] as const;
+const REPORT_STATUSES = ['open', 'in_review', 'resolved', 'dismissed'] as const;
 
 /** Localized status chip; raw enum values are never rendered. */
 export function StatusBadge({
@@ -14,7 +16,7 @@ export function StatusBadge({
   kind = 'order',
 }: {
   status: string;
-  kind?: 'order' | 'group' | 'product' | 'verification';
+  kind?: 'order' | 'group' | 'product' | 'verification' | 'moderation' | 'report';
 }) {
   const { t } = useTranslation();
   const allowed =
@@ -24,9 +26,17 @@ export function StatusBadge({
         ? GROUP_STATUSES
         : kind === 'product'
           ? PRODUCT_STATUSES
-          : VERIFICATION_STATUSES;
+          : kind === 'verification'
+            ? VERIFICATION_STATUSES
+            : kind === 'moderation'
+              ? MODERATION_STATUSES
+              : REPORT_STATUSES;
   const key = (
-    kind === 'verification' ? `transporter.verification.${status}` : `${kind}.status.${status}`
+    kind === 'verification'
+      ? `transporter.verification.${status}`
+      : kind === 'moderation'
+        ? `admin.moderation.${status}`
+        : `${kind}.status.${status}`
   ) as TranslationKey;
   const label = allowed.includes(status) ? t(key) : t('common.notAvailable');
   const tone =
