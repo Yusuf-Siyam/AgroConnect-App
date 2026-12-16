@@ -19,6 +19,7 @@ import {
   getMarketComparison,
   getMyPriceComparison,
   getPriceHistory,
+  getPricePrediction,
 } from '@/features/farmer/marketService';
 import {
   benchmarkKey,
@@ -27,8 +28,12 @@ import {
   positionTone,
   trendKey,
 } from '@/features/farmer/priceComparison';
+import {
+  predictionReasonKey,
+  predictionTrendKey,
+} from '@/features/farmer/pricePrediction';
 import { listProducts } from '@/features/farmer/productService';
-import { useTranslation } from '@/i18n';
+import { useTranslation, type TranslationKey } from '@/i18n';
 import { formatDateTime, formatNumber } from '@/utils/units';
 import { mergeDynamicSuggestions } from '@/utils/suggestions';
 
@@ -40,7 +45,7 @@ export default function MarketScreen() {
   const [selectedProductId, setSelectedProductId] = useState('');
 
   const history = useInfiniteQuery({
-    queryKey: ['farmer', 'market', filters],
+    queryKey: ['farmer', 'market', 'history', filters],
     queryFn: ({ pageParam }) =>
       getPriceHistory({
         crop: filters.crop || undefined,
@@ -57,6 +62,16 @@ export default function MarketScreen() {
   const comparison = useQuery({
     queryKey: ['farmer', 'market', 'comparison', filters.crop],
     queryFn: () => getMarketComparison({ crop: filters.crop || undefined }),
+  });
+
+  const prediction = useQuery({
+    queryKey: ['farmer', 'market', 'prediction', filters.crop, filters.district],
+    queryFn: () =>
+      getPricePrediction({
+        crop: filters.crop,
+        district: filters.district,
+      }),
+    enabled: Boolean(filters.crop && filters.district),
   });
 
   const products = useQuery({
@@ -207,6 +222,98 @@ export default function MarketScreen() {
               ))}
             </View>
           </>
+        ) : null}
+      </Card>
+
+      <Card className="gap-3">
+        <View className="gap-1">
+          <AppText variant="label">{t('farmer.market.prediction.title')}</AppText>
+          <AppText variant="caption">{t('farmer.market.prediction.subtitle')}</AppText>
+        </View>
+
+        {!filters.crop || !filters.district ? (
+          <StateView
+            state="empty"
+            message={t('farmer.market.prediction.missingSelection')}
+          />
+        ) : null}
+        {prediction.isPending ? <StateView state="loading" /> : null}
+        {prediction.isError ? (
+          <StateView
+            state="error"
+            message={t(farmerApiErrorKey((prediction.error as { code?: string }).code))}
+            onRetry={() => void prediction.refetch()}
+          />
+        ) : null}
+        {prediction.data && !prediction.data.sufficientData ? (
+          <StateView
+            state="empty"
+            message={t(predictionReasonKey(prediction.data.reason))}
+          />
+        ) : null}
+
+        {prediction.data?.sufficientData ? (
+          <View className="gap-3">
+            <AppText variant="caption">
+              {t('farmer.market.prediction.sampleCount', {
+                count: prediction.data.sampleCount,
+                date: prediction.data.lastDate
+                  ? formatDateTime(prediction.data.lastDate, locale, { dateOnly: true })
+                  : '',
+              })}
+            </AppText>
+
+            <View className="flex-row gap-2">
+              <View className="flex-1 gap-1 rounded-xl bg-canvas p-3">
+                <AppText variant="caption">
+                  {t('farmer.market.prediction.latestObserved')}
+                </AppText>
+                <PriceTag
+                  amount={prediction.data.latestObservedPrice ?? 0}
+                  unit={prediction.data.unit}
+                  variant="label"
+                />
+              </View>
+              <View className="flex-1 gap-1 rounded-xl bg-canvas p-3">
+                <AppText variant="caption">
+                  {t('farmer.market.prediction.movingAverage')}
+                </AppText>
+                <PriceTag
+                  amount={prediction.data.movingAverage ?? 0}
+                  unit={prediction.data.unit}
+                  variant="label"
+                />
+              </View>
+            </View>
+
+            <AppText variant="label">
+              {t(predictionTrendKey(prediction.data.trendPerDay))}
+            </AppText>
+
+            <View className="gap-2">
+              {prediction.data.points.map((point) => (
+                <View
+                  key={point.date}
+                  className="flex-row items-center justify-between gap-2 rounded-xl border border-line p-3"
+                >
+                  <AppText variant="caption">
+                    {formatDateTime(point.date, locale, { dateOnly: true })}
+                  </AppText>
+                  <AppText variant="caption">
+                    {t('farmer.market.prediction.range', {
+                      low: formatNumber(point.low, locale),
+                      high: formatNumber(point.high, locale),
+                      unit: t(`unit.${prediction.data!.unit}` as TranslationKey),
+                    })}
+                  </AppText>
+                </View>
+              ))}
+            </View>
+
+            <AppText variant="caption">
+              {t('farmer.market.prediction.advisory')}
+            </AppText>
+          </View>
         ) : null}
       </Card>
 

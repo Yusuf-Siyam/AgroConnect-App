@@ -8,6 +8,7 @@ import {
   getMarketComparison,
   getMyPriceComparison,
   getPriceHistory,
+  getPricePrediction,
 } from './marketService';
 
 const comparison = {
@@ -66,6 +67,22 @@ const myComparison = {
   benchmark: 'observed_market',
   diffPercent: -6.3,
   position: 'below_market',
+};
+
+const prediction = {
+  sufficientData: true,
+  crop: 'Rice',
+  district: 'Dhaka',
+  unit: 'kg',
+  sampleCount: 21,
+  firstDate: '2026-11-20',
+  lastDate: '2026-12-10',
+  latestObservedPrice: 70,
+  movingAverage: 65,
+  trendPerDay: 0.5,
+  horizonDays: 7,
+  points: [{ date: '2026-12-11', low: 55, high: 75 }],
+  advisory: 'indicative_only',
 };
 
 const originalGet = api.get;
@@ -142,6 +159,20 @@ describe('farmer marketService', () => {
     assert.equal(result.benchmark, 'observed_market');
     assert.equal(result.position, 'below_market');
     assert.equal(result.observedMarket?.latestDate, '2026-11-05');
+  });
+
+  it('loads an advisory prediction from GET /api/market/prediction', async () => {
+    (env as { isApiConfigured: boolean }).isApiConfigured = true;
+    api.get = (async (url: string, config?: { params?: Record<string, unknown> }) => {
+      assert.equal(url, '/api/market/prediction');
+      assert.deepEqual(config?.params, { crop: 'Rice', district: 'Dhaka', unit: 'kg' });
+      return { data: prediction };
+    }) as typeof api.get;
+
+    const result = await getPricePrediction({ crop: 'Rice', district: 'Dhaka', unit: 'kg' });
+    assert.equal(result.sufficientData, true);
+    assert.equal(result.points[0]?.high, 75);
+    assert.equal(result.advisory, 'indicative_only');
   });
 
   it('rejects malformed comparison payloads instead of rendering partial data', async () => {

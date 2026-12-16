@@ -5,8 +5,10 @@ import { api, assertApiConfigured, toApiError } from '@/services/api';
 import {
   MARKET_UNITS,
   type MarketComparison,
+  type MarketUnit,
   type MyPriceComparison,
   type PriceHistory,
+  type PricePrediction,
 } from './types';
 
 const pricePointSchema = z.object({
@@ -80,6 +82,25 @@ const myPriceComparisonSchema = z.object({
   position: z.enum(['below_market', 'fair', 'above_market', 'no_benchmark']),
 });
 
+const pricePredictionSchema = z.object({
+  sufficientData: z.boolean(),
+  crop: z.string(),
+  district: z.string(),
+  unit: z.enum(MARKET_UNITS),
+  sampleCount: z.number().int(),
+  firstDate: z.string().nullable(),
+  lastDate: z.string().nullable(),
+  latestObservedPrice: z.number().nullable(),
+  movingAverage: z.number().nullable(),
+  trendPerDay: z.number().nullable(),
+  horizonDays: z.number().int(),
+  points: z.array(z.object({ date: z.string(), low: z.number(), high: z.number() })),
+  advisory: z.literal('indicative_only'),
+  reason: z
+    .enum(['missing_selection', 'insufficient_data', 'insufficient_span', 'stale_data'])
+    .optional(),
+});
+
 function parseOrThrow<T>(schema: z.ZodType<T>, data: unknown): T {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -126,6 +147,20 @@ export async function getMyPriceComparison(productId: string): Promise<MyPriceCo
       params: { productId },
     });
     return parseOrThrow(myPriceComparisonSchema, response.data);
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function getPricePrediction(params: {
+  crop: string;
+  district: string;
+  unit?: MarketUnit;
+}): Promise<PricePrediction> {
+  assertApiConfigured();
+  try {
+    const response = await api.get('/api/market/prediction', { params });
+    return parseOrThrow(pricePredictionSchema, response.data);
   } catch (error) {
     throw toApiError(error);
   }

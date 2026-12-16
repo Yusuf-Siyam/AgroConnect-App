@@ -213,3 +213,26 @@ export type MyPriceComparison = {
   diffPercent: number | null;
   position: MarketComparisonPosition;
 };
+
+export type PricePredictionReason =
+  | 'missing_selection'
+  | 'insufficient_data'
+  | 'insufficient_span'
+  | 'stale_data';
+
+export type PricePrediction = {
+  sufficientData: boolean;
+  crop: string;
+  district: string;
+  unit: MarketUnit;
+  sampleCount: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  latestObservedPrice: number | null;
+  movingAverage: number | null;
+  trendPerDay: number | null;
+  horizonDays: number;
+  points: { date: string; low: number; high: number }[];
+  advisory: 'indicative_only';
+  reason?: PricePredictionReason;
+};
