@@ -6,15 +6,21 @@ import type {
   MyPriceComparisonResponse,
   PriceHistoryResponse,
   PricePoint,
+  PricePredictionResponse,
 } from '../types/market';
 import type { Product } from '../types/product';
-import type { MarketComparisonQuery, MarketQuery } from '../validators/market';
+import type {
+  MarketComparisonQuery,
+  MarketQuery,
+  PricePredictionQuery,
+} from '../validators/market';
 import {
   buildMarketComparison,
   buildMyPriceComparison,
   normalizeMarketText,
   type MarketplacePriceProduct,
 } from './marketComparison';
+import { buildPricePrediction } from './marketPrediction';
 import { parseStoredProduct, requireOwnedProduct } from './product';
 
 type TimestampLike = { toDate?: () => Date };
@@ -145,5 +151,20 @@ export async function getMyPriceComparison(
     product,
     observations,
     marketplaceProducts,
+  });
+}
+
+/**
+ * Prediction reads the same real, date-ordered priceHistory scan as the
+ * observed market screens. It never invokes Gemini or synthesizes observations.
+ */
+export async function getMarketPrediction(
+  query: PricePredictionQuery,
+): Promise<PricePredictionResponse> {
+  return buildPricePrediction({
+    crop: query.crop,
+    district: query.district,
+    unit: query.unit,
+    observations: await loadStoredObservations(),
   });
 }

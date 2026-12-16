@@ -5,6 +5,7 @@ import { HttpError } from '../middleware/error';
 import { createRateLimiter } from '../middleware/rateLimit';
 import {
   getMarketComparison,
+  getMarketPrediction,
   getMyPriceComparison,
   listPriceHistory,
 } from '../services/market';
@@ -12,6 +13,7 @@ import {
   marketComparisonQuerySchema,
   marketQuerySchema,
   myPriceComparisonQuerySchema,
+  pricePredictionQuerySchema,
 } from '../validators/market';
 import { validationMessage } from '../validators/validation';
 
@@ -44,6 +46,20 @@ export function createMarketRouter(): Router {
 
     try {
       res.json(await getMyPriceComparison(req.auth!.uid, query.data.productId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/prediction', requireRole('farmer'), async (req, res, next) => {
+    const query = pricePredictionQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      next(new HttpError(400, 'VALIDATION_ERROR', validationMessage(query.error)));
+      return;
+    }
+
+    try {
+      res.json(await getMarketPrediction(query.data));
     } catch (error) {
       next(error);
     }

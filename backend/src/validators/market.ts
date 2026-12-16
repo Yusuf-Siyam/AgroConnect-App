@@ -35,6 +35,14 @@ export const myPriceComparisonQuerySchema = z
   })
   .strict();
 
+export const pricePredictionQuerySchema = z
+  .object({
+    crop: z.string().trim().min(1).max(80),
+    district: z.string().trim().min(1).max(80),
+    unit: z.enum(MARKET_UNITS).default('kg'),
+  })
+  .strict();
+
 export const priceHistoryImportSchema = z
   .array(
     z
@@ -53,3 +61,5 @@ export const priceHistoryImportSchema = z
 export type MarketQuery = z.infer<typeof marketQuerySchema>;
 export type MarketComparisonQuery = z.infer<typeof marketComparisonQuerySchema>;
 export type MyPriceComparisonQuery = z.infer<typeof myPriceComparisonQuerySchema>;
+export type PricePredictionQuery = z.infer<typeof pricePredictionQuerySchema>;
+export type PriceHistoryImportRecord = z.infer<typeof priceHistoryImportSchema>[number];

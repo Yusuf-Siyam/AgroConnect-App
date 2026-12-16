@@ -90,3 +90,35 @@ export type MyPriceComparisonResponse = {
   diffPercent: number | null;
   position: MarketComparisonPosition;
 };
+
+/** Stable codes: the mobile app localizes them; the API never sends UI prose. */
+export type PricePredictionReason =
+  | 'missing_selection'
+  | 'insufficient_data'
+  | 'insufficient_span'
+  | 'stale_data';
+
+export type PricePredictionAdvisory = 'indicative_only';
+
+export type PricePredictionPoint = {
+  date: string;
+  low: number;
+  high: number;
+};
+
+export type PricePredictionResponse = {
+  sufficientData: boolean;
+  crop: string;
+  district: string;
+  unit: MarketUnit;
+  sampleCount: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  latestObservedPrice: number | null;
+  movingAverage: number | null;
+  trendPerDay: number | null;
+  horizonDays: number;
+  points: PricePredictionPoint[];
+  advisory: PricePredictionAdvisory;
+  reason?: PricePredictionReason;
+};
