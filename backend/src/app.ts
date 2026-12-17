@@ -20,6 +20,7 @@ import { createBuyerMarketplaceRouter } from './routes/marketplace';
 import { createMarketRouter } from './routes/market';
 import { createDeliveryRouter } from './routes/delivery';
 import { createOrdersRouter } from './routes/orders';
+import { createPaymentsRouter } from './routes/payments';
 import { createEmergencyListingsRouter } from './routes/emergencyListings';
 import { createGroupPurchasesRouter } from './routes/groupPurchases';
 import { createProductBatchesRouter } from './routes/productBatches';
@@ -80,6 +81,7 @@ export function createApp(options: AppOptions = {}) {
   app.use('/api/wishlist', createWishlistRouter());
   app.use('/api/reviews', createReviewsRouter());
   app.use('/api/orders', createOrdersRouter());
+  app.use('/api/payments', createPaymentsRouter());
   app.use('/api/delivery', createDeliveryRouter());
   app.use('/api/chat', createChatRouter());
   app.use('/api/notifications', createNotificationsRouter());

@@ -20,6 +20,8 @@ import { buyerFarmerChatTargetForOrder } from '@/features/buyer/orderChatAccess'
 import { cancelBuyerOrder, getBuyerOrder } from '@/features/buyer/orderService';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { useBuyerDelivery } from '@/features/buyer/useBuyerDelivery';
+import { confirmTestPayment, initiatePayment, listMyPayments, refundPayment, type PaymentProvider } from '@/features/payments/paymentService';
+import * as Crypto from 'expo-crypto';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { formatDateTime, formatMoney } from '@/utils/units';
 
@@ -30,6 +32,10 @@ export default function BuyerOrderDetailScreen() {
   const [reason, setReason] = useState('');
   const [cancelled, setCancelled] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [provider, setProvider] = useState<PaymentProvider>('bkash');
+  const [paymentMsg, setPaymentMsg] = useState<string | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [refundOpen, setRefundOpen] = useState(false);
 
   const order = useQuery({
     queryKey: ['buyer', 'order', id],
@@ -37,6 +43,12 @@ export default function BuyerOrderDetailScreen() {
     enabled: Boolean(id),
   });
   const delivery = useBuyerDelivery(id);
+  const payments = useQuery({
+    queryKey: ['buyer', 'payments', id],
+    queryFn: () => listMyPayments({ limit: 20, offset: 0 }),
+    enabled: Boolean(id),
+  });
+  const paymentForOrder = (payments.data?.items ?? []).find((p) => p.orderId === id) ?? null;
 
   const invalidate = async () => {
     await Promise.all([
@@ -52,6 +64,51 @@ export default function BuyerOrderDetailScreen() {
       setCancelled(true);
       setCancelOpen(false);
       await invalidate();
+    },
+  });
+
+  const startPayment = useMutation({
+    mutationFn: async () => {
+      setPaymentMsg(null);
+      return initiatePayment({ orderId: id, provider, idempotencyKey: Crypto.randomUUID() });
+    },
+    onSuccess: async (res) => {
+      setPaymentMsg(t('buyer.payment.initiated', { reference: res.payment.gatewayReference }));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['buyer', 'payments', id] }),
+        invalidate(),
+      ]);
+    },
+  });
+
+  const confirmPayment = useMutation({
+    mutationFn: async () => {
+      if (!paymentForOrder) throw new Error('missing payment');
+      setPaymentMsg(null);
+      return confirmTestPayment(paymentForOrder.id);
+    },
+    onSuccess: async (res) => {
+      setPaymentMsg(res.idempotent ? t('buyer.payment.alreadyVerified') : t('buyer.payment.verified'));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['buyer', 'payments', id] }),
+        invalidate(),
+      ]);
+    },
+  });
+
+  const refund = useMutation({
+    mutationFn: async () => {
+      if (!paymentForOrder) throw new Error('missing payment');
+      return refundPayment(paymentForOrder.id, refundReason.trim() || t('buyer.payment.refund'));
+    },
+    onSuccess: async () => {
+      setRefundOpen(false);
+      setRefundReason('');
+      setPaymentMsg(t('buyer.payment.refunded'));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['buyer', 'payments', id] }),
+        invalidate(),
+      ]);
     },
   });
 
@@ -114,6 +171,58 @@ export default function BuyerOrderDetailScreen() {
       {canStartTransporterChat(data.status, delivery.data?.transporterId) ? (
         <StartChatButton input={{ type: 'buyer_transporter', orderId: data.id }} labelKey="chat.startTransporter" />
       ) : null}
+
+      <Card className="gap-3">
+        <AppText variant="label">{t('buyer.payment.title')}</AppText>
+        <AppText variant="caption">{t('buyer.payment.subtitle')}</AppText>
+        {paymentForOrder ? (
+          <View className="gap-1">
+            <AppText variant="caption">{t('buyer.payment.statusLabel')}: {paymentForOrder.status}</AppText>
+            <AppText variant="caption">{t('buyer.payment.deliveryFee')}: {formatMoney(paymentForOrder.deliveryFee, locale, t('common.currency'))}</AppText>
+            <AppText variant="caption">{t('buyer.payment.totalCharge')}: {formatMoney(paymentForOrder.totalCharge, locale, t('common.currency'))}</AppText>
+          </View>
+        ) : null}
+        {data.status === 'accepted' && !paymentForOrder ? (
+          <View className="gap-2">
+            <AppText variant="caption">{t('buyer.payment.provider')}</AppText>
+            <View className="flex-row gap-2">
+              {(['bkash', 'nagad'] as PaymentProvider[]).map((p) => (
+                <Button key={p} label={t(p === 'bkash' ? 'buyer.payment.providerBkash' : 'buyer.payment.providerNagad')} variant={provider === p ? 'primary' : 'outline'} onPress={() => setProvider(p)} />
+              ))}
+            </View>
+            <Button label={t('buyer.payment.initiate')} onPress={() => startPayment.mutate()} loading={startPayment.isPending} />
+          </View>
+        ) : null}
+        {data.status === 'accepted' && paymentForOrder && paymentForOrder.status !== 'verified' && paymentForOrder.status !== 'refunded' ? (
+          <View className="gap-2">
+            <AppText variant="caption">{t('buyer.payment.callbackHint')}</AppText>
+            <Button label={t('buyer.payment.confirmCallback')} onPress={() => confirmPayment.mutate()} loading={confirmPayment.isPending} />
+          </View>
+        ) : null}
+        {paymentForOrder?.status === 'verified' && data.status === 'paid' ? (
+          <View className="gap-2">
+            <TextField label={t('buyer.payment.refundReason')} value={refundReason} onChangeText={setRefundReason} />
+            <Button label={t('buyer.payment.refund')} variant="danger" onPress={() => setRefundOpen(true)} />
+          </View>
+        ) : null}
+        {data.status !== 'accepted' && !paymentForOrder ? (
+          <AppText variant="caption">{t('buyer.payment.notPayable')}</AppText>
+        ) : null}
+        {paymentMsg ? <AppText variant="caption">{paymentMsg}</AppText> : null}
+        {startPayment.isError ? <AppText variant="error">{t(buyerApiErrorKey((startPayment.error as { code?: string }).code))}</AppText> : null}
+        {confirmPayment.isError ? <AppText variant="error">{t(buyerApiErrorKey((confirmPayment.error as { code?: string }).code))}</AppText> : null}
+        {refund.isError ? <AppText variant="error">{t(buyerApiErrorKey((refund.error as { code?: string }).code))}</AppText> : null}
+      </Card>
+
+      <ConfirmDialog
+        visible={refundOpen}
+        title={t('buyer.payment.refundConfirmTitle')}
+        message={t('buyer.payment.refundConfirmBody')}
+        confirmLabel={t('buyer.payment.refund')}
+        loading={refund.isPending}
+        onConfirm={() => refund.mutate()}
+        onCancel={() => setRefundOpen(false)}
+      />
 
       <AppText variant="subtitle">{t('farmer.orders.itemsTitle')}</AppText>
       {data.items.map((item) => (

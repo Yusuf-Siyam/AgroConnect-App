@@ -1674,3 +1674,22 @@ Real Firebase was not modified or exercised here, and emulators do not enforce c
 | Whitespace | `git diff --check` | PASS (no output). |
 
 Real browser microphone permission, actual Bangla TTS/STT quality on physical devices, native dictation, real Gemini account behavior and EAS remain `UNVERIFIED`. No `.env` value, credential, key, secret or user image was opened, printed or committed. Nothing was pushed.
+
+## Phase 11 STEP 6 - statistical crop price prediction (2026-12-15)
+
+- **Backend:** added `backend/src/utils/priceHistoryCsv.ts` (exact header `crop,district,date,unit,price`, deterministic doc ids, 1-based bad-row report, rerun safety), `backend/src/services/marketPrediction.ts` (moving average, least-squares trend, bounded seven-day range, sufficient-data gate), `backend/src/scripts/import-price-predictions.ts` and `npm run import:prices`. `GET /api/market/prediction` is farmer-only, Zod-validated, rate-limited and returns stable codes (`advisory: 'indicative_only'` plus reason codes); it reads only stored `priceHistory`, never Gemini and never invents prices.
+- **Mobile:** added `src/features/farmer/pricePrediction.ts` with localized advisory/reason mapping, a prediction card on the farmer Market screen, explicit insufficient-data state, and tests. The market history query key was namespaced to `['farmer','market','history',filters]` so persisted reads stay allowlisted and do not collide with comparison/prediction keys.
+- **Tests:** added backend unit tests for CSV parsing and prediction math, and `backend/tests/phase11-prediction.emulator.test.ts` covering happy path plus validation/role failures. The emulator suite is registered in `scripts/run-emulator-tests.mjs`.
+- **Fast gates:** root typecheck PASS; backend typecheck PASS; lint PASS; i18n parity PASS; mobile tests PASS (223 tests after STEP 6); backend unit tests PASS (105 tests after STEP 6). Final full emulator and build gates are recorded at the end of this phase pass.
+
+## Phase 11 STEP 7 - offline mode (2026-12-15)
+
+- **Dependencies:** installed Expo SDK 58-matched `expo-network`, plus `@tanstack/react-query-persist-client` and `@tanstack/query-async-storage-persister`, using `npx expo install`.
+- **Cache policy:** added pure `src/features/offline/queryCachePolicy.ts` with explicit persisted prefixes for products, categories, guides, weather and prices. Users, orders, chats, notifications, reputation, groups, emergency, batches and all mutations are denied. `src/config/offlineCache.ts` reads the bounded public max-age override (default 24 hours) and provides a versioned storage key.
+- **Persistence and writes:** `src/services/offlineCache.ts` owns the single `QueryClient`, AsyncStorage persister, 24-hour `maxAge`, success-only `shouldDehydrateQuery`, and `shouldDehydrateMutation: () => false`. Root layout now uses `PersistQueryClientProvider`. `src/features/offline/networkStatus.ts` drives a shared write gate; the REST client rejects mutating methods with stable `OFFLINE_WRITE_BLOCKED` and the direct Firestore profile write uses the same guard. No queue is created.
+- **UI and docs:** one global `OfflineBanner` uses `expo-network`'s `useNetworkState()` and is mounted above every screen. Added bundled general guides (`src/constants/guides.ts`) with Bangla/English parity, no chemical names, doses, percentages or crop-specific prescriptions, and `expertReview: 'pending'`. Added a farmer Offline guides screen and More-tools entry; updated route manifests/navigation tests and localized all new copy in both locales.
+- **Logout:** both explicit sign-out and session expiry call `clearOfflineCache()`, which clears the in-memory query cache and removes the persisted AsyncStorage entry; storage failure cannot block leaving the session.
+- **Tests:** added pure offline policy, write-gate, guide-safety and cache-config tests, and registered them in `npm run test:mobile`.
+- **Fast gates:** root typecheck PASS; lint PASS; i18n parity PASS (126 TSX files with no literal user-facing strings); mobile tests PASS (235 tests / 56 suites, 0 failures). Backend tests were unchanged by STEP 7. Final full emulator and build gates are recorded at the end of this phase pass.
+
+**Phase 11 owner tasks still open:** agriculture-expert review of bundled guides before production, selection of a trusted price-observation feed, scheduling `POST /api/admin/group-purchases/evaluate` in Phase 12, and real-device speech/audio verification.

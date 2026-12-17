@@ -23,6 +23,12 @@ const apiErrorKeys: Record<string, TranslationKey> = {
   REVIEW_DUPLICATE: 'error.reviewDuplicate',
   INVALID_RATING: 'error.ratingInvalid',
   PRODUCT_BATCH_NOT_FOUND: 'error.batchNotFound',
+  PAYMENT_NOT_FOUND: 'error.paymentNotFound',
+  ORDER_NOT_PAYABLE: 'error.paymentNotPayable',
+  PAYMENT_IN_PROGRESS: 'error.paymentInProgress',
+  PAYMENT_ALREADY_SETTLED: 'error.paymentAlreadySettled',
+  PAYMENT_NOT_REFUNDABLE: 'error.paymentNotRefundable',
+  INVALID_CALLBACK_SIGNATURE: 'error.invalidCallbackSignature',
 };
 
 export function buyerApiErrorKey(code: string | undefined): TranslationKey {

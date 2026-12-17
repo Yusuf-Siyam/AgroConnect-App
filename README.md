@@ -65,7 +65,7 @@ Update this table at the end of every phase.
 | 08 | Transporter Module | Complete |
 | 09 | AI Integration | Complete |
 | 10 | Communication | Complete |
-| 11 | Advanced Features | In progress |
+| 11 | Advanced Features | Complete |
 | 12 | Admin and Deployment | Not started |
 | 07B | Payments and Transaction History | Deferred |
 
@@ -257,11 +257,10 @@ Current:
 /api/categories /api/farmers /api/cart          /api/wishlist
 /api/reviews /api/orders    /api/delivery      /api/chat
 /api/notifications /api/ai  /api/analytics     /api/weather
-/api/market  /api/reputation /api/admin /api/harvest-records
+/api/market  /api/market/prediction  /api/reputation /api/admin /api/harvest-records
 /api/product-batches /api/emergency-listings /api/group-purchases
 
-Phase 11 deferred by owner (not mounted):
-/api/market/prediction (STEP 6)  offline cache (STEP 7, client-only)
+Phase 11 offline cache (STEP 7) is client-only and mounts no API route. It persists an explicit read-only query allow-list and clears on logout.
 
 Voice assistant adapters (scoped STEP 8 add-on) mount no new API route; they extend `/api/ai` and the existing farmer AI screen.
 
@@ -319,9 +318,9 @@ Payment and price-alert notifications remain intentionally **not** registered. P
 | Reputation weights | rating 50%, delivered 30%, low cancel/reject 20%; final score 0–100 | `REPUTATION_WEIGHT_RATING`, `REPUTATION_WEIGHT_DELIVERED`, `REPUTATION_WEIGHT_CANCEL_REJECT` | Implemented (STEP 1) |
 | Emergency discount | 5–50%, maximum 72 hours | `EMERGENCY_DISCOUNT_MIN_PERCENT`, `EMERGENCY_DISCOUNT_MAX_PERCENT`, `EMERGENCY_LISTING_MAX_HOURS` | Implemented (STEP 4) |
 | Group discount | 5–40%, maximum 7 days, maximum 50 participants | `GROUP_DISCOUNT_MIN_PERCENT`, `GROUP_DISCOUNT_MAX_PERCENT`, `GROUP_PURCHASE_MAX_DAYS`, `GROUP_PURCHASE_MAX_PARTICIPANTS` | Implemented (STEP 5) |
-| Price prediction input | at least 20 points spanning 30 days, no point older than 120 days | `PRICE_PREDICTION_MIN_POINTS`, `PRICE_PREDICTION_WINDOW_DAYS`, `PRICE_PREDICTION_MAX_AGE_DAYS` | DEFERRED by owner (STEP 6) |
-| Price prediction horizon | 7 days, moving average plus linear trend only | `PRICE_PREDICTION_HORIZON_DAYS` | DEFERRED by owner (STEP 6) |
-| Offline cache maximum age | 24 hours | `OFFLINE_CACHE_MAX_AGE_HOURS` / `EXPO_PUBLIC_OFFLINE_CACHE_MAX_AGE_HOURS` | DEFERRED by owner (STEP 7) |
+| Price prediction input | at least 20 points spanning 30 days, no point older than 120 days | `PRICE_PREDICTION_MIN_POINTS`, `PRICE_PREDICTION_WINDOW_DAYS`, `PRICE_PREDICTION_MAX_AGE_DAYS` | Implemented (STEP 6) |
+| Price prediction horizon | 7 days, moving average plus linear trend only | `PRICE_PREDICTION_HORIZON_DAYS` | Implemented (STEP 6) |
+| Offline cache maximum age | 24 hours | `OFFLINE_CACHE_MAX_AGE_HOURS` / `EXPO_PUBLIC_OFFLINE_CACHE_MAX_AGE_HOURS` | Implemented (STEP 7) |
 
 ---
 
@@ -543,11 +542,11 @@ Implement individually:
 - [x] QR traceability (STEP 3)
 - [x] Emergency listings / deals (STEP 4)
 - [x] Group buying (STEP 5)
-- [ ] Crop price prediction — **DEFERRED by owner** (STEP 6 not started)
-- [ ] Offline mode — **DEFERRED by owner** (STEP 7 not started)
+- [x] Crop price prediction — statistical advisory from stored `priceHistory` only (STEP 6)
+- [x] Offline mode — allowlisted read cache, global banner, write block and bundled guides (STEP 7)
 - [x] Voice assistant — scoped add-on implemented (free Web Speech/expo-speech/expo-speech-recognition adapters, photo-question Q&A, Listen/Stop and editable mic dictation)
 
-**Result:** partial Phase 11 delivery plus the scoped voice-assistant add-on. Reputation, harvest, traceability, emergency listings, group buying and the free voice/suggestion add-on are implemented with backend-owned writes, Firestore rules/indexes, tests, and mobile UI. Price prediction and offline mode remain intentionally deferred by owner scope change after STEP 5; they are not complete. Native STT requires a development build and real-device Bangla speech quality is UNVERIFIED (see `RUN.md`).
+**Result:** Phase 11 feature delivery is complete plus the scoped voice-assistant add-on. Reputation, harvest, traceability, emergency listings, group buying, statistical price prediction, offline mode and the free voice/suggestion add-on are implemented with backend-owned writes, Firestore rules/indexes, tests, and mobile UI. Production group expiry scheduling, agriculture-expert review of bundled guides, a trusted price-observation feed and real-device speech quality remain owner tasks/UNVERIFIED (see `RUN.md` and `PROGRESS.md`).
 
 ### Phase 12 - Admin and Deployment
 - [ ] Admin dashboard
