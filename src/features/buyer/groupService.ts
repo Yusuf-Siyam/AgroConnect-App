@@ -42,10 +42,10 @@ const joinResponseSchema = z.object({
 });
 
 const listSchema = z.object({
-  items: z.array(groupSchema),
-  total: z.number(),
-  limit: z.number(),
-  offset: z.number(),
+  items: z.array(groupSchema).default([]),
+  total: z.number().nonnegative().default(0),
+  limit: z.number().positive().default(20),
+  offset: z.number().nonnegative().default(0),
 });
 
 export type GroupPurchase = z.infer<typeof groupSchema>;
