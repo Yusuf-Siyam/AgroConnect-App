@@ -9,6 +9,7 @@ import {
 import {
   filterSuggestions,
   mergeDynamicSuggestions,
+  suggestionLabel,
   toDynamicSuggestion,
 } from './suggestions';
 
@@ -21,8 +22,15 @@ describe('agro suggestions', () => {
     assert.equal(filterSuggestions(CROP_SUGGESTIONS, 'ধান', 'bn')[0]?.en, 'Rice');
     assert.equal(filterSuggestions(CROP_SUGGESTIONS, 'tomato', 'en')[0]?.en, 'Tomato');
     assert.equal(filterSuggestions(CROP_SUGGESTIONS, 'dhan', 'en')[0]?.en, 'Rice');
+    assert.equal(filterSuggestions(CROP_SUGGESTIONS, 'dhan', 'bn')[0]?.bn, 'ধান');
     assert.equal(filterSuggestions(CROP_SUGGESTIONS, 'morich', 'en')[0]?.en, 'Chili');
     assert.equal(filterSuggestions(CROP_SUGGESTIONS, 'alu', 'en')[0]?.en, 'Potato');
+  });
+
+  it('shows exactly one language in a row', () => {
+    const rice = { id: 'rice', category: 'crop' as const, en: 'Rice', bn: 'ধান' };
+    assert.equal(suggestionLabel(rice, 'bn'), 'ধান');
+    assert.equal(suggestionLabel(rice, 'en'), 'Rice');
   });
 
   it('ranks prefix matches before substrings', () => {

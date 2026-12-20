@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useMemo, useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
 
 import type { SuggestionItem } from '@/constants/agroSuggestions';
 import { useTranslation } from '@/i18n';
@@ -21,7 +22,7 @@ type AutoSuggestFieldProps = {
   maxLength?: number;
   className?: string;
   testID?: string;
-  /** Which language to insert. Use `en` for districts and stored backend values. */
+  /** Target script for inserted values. An explicit script also sets row labels. */
   valueField?: AutoSuggestValueField;
   /** Number of quick-pick chips when the field is focused and empty. */
   quickLimit?: number;
@@ -31,17 +32,17 @@ type AutoSuggestFieldProps = {
 function insertValue(
   item: SuggestionItem,
   valueField: AutoSuggestValueField,
-  locale: 'bn' | 'en',
+  displayLocale: 'bn' | 'en',
 ): string {
   if (valueField === 'en') return item.en;
   if (valueField === 'bn') return item.bn;
-  return suggestionLabel(item, locale);
+  return suggestionLabel(item, displayLocale);
 }
 
 /**
- * Text input with an optional floating suggestion panel. The typed value is
- * always kept as-is, so a farmer can enter a crop, district or product that is
- * not in the local dictionary.
+ * Text input with an in-flow suggestion panel. The panel expands below the
+ * field, so it cannot overlap or clip following controls on web or mobile.
+ * Typed values are always kept as-is, including values outside the dictionary.
  */
 export function AutoSuggestField({
   label,
@@ -59,30 +60,29 @@ export function AutoSuggestField({
   onBlur,
 }: AutoSuggestFieldProps) {
   const { t, locale } = useTranslation();
-  const [focused, setFocused] = useState(false);
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
-  useEffect(
-    () => () => {
-      if (blurTimer.current) clearTimeout(blurTimer.current);
-    },
-    [],
-  );
+  // Explicit target-script fields (for example nameEn/district) show one
+  // script only; ordinary fields follow the active app language.
+  const displayLocale: 'bn' | 'en' =
+    valueField === 'locale' ? locale : valueField;
 
   const matches = useMemo(
-    () => filterSuggestions(items, value, locale, 6),
-    [items, value, locale],
+    () => filterSuggestions(items, value, displayLocale, 6),
+    [items, value, displayLocale],
   );
   const quickPicks = useMemo(
-    () => filterSuggestions(items, '', locale, quickLimit),
-    [items, locale, quickLimit],
+    () => filterSuggestions(items, '', displayLocale, quickLimit),
+    [items, displayLocale, quickLimit],
   );
 
-  const open = editable && focused && matches.length > 0;
+  const queryEmpty = value.trim() === '';
+  const hasSuggestions = queryEmpty ? quickPicks.length > 0 : matches.length > 0;
+  const open = editable && expanded && hasSuggestions;
 
   const choose = (item: SuggestionItem) => {
-    onChangeText(insertValue(item, valueField, locale));
-    setFocused(false);
+    onChangeText(insertValue(item, valueField, displayLocale));
+    setExpanded(false);
   };
 
   return (
@@ -90,82 +90,85 @@ export function AutoSuggestField({
       <AppText variant="label" className="text-ink/90">
         {label}
       </AppText>
-      <View className="relative" style={{ zIndex: 30 }}>
-        <TextInput
-          testID={testID}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={theme.colors.muted}
-          editable={editable}
-          maxLength={maxLength}
-          accessibilityLabel={label}
-          accessibilityHint={t('suggestions.hint')}
-          onFocus={() => {
-            if (blurTimer.current) clearTimeout(blurTimer.current);
-            setFocused(true);
-          }}
-          onBlur={() => {
-            onBlur?.();
-            blurTimer.current = setTimeout(() => setFocused(false), 150);
-          }}
-          className={`min-h-12 rounded-xl border bg-surface-muted px-4 py-3 text-base leading-6 text-ink ${
-            error ? 'border-danger bg-danger-soft/30' : 'border-line focus:border-primary'
-          }`}
-          style={{ textAlignVertical: 'center' }}
-        />
+      <TextInput
+        testID={testID}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={theme.colors.muted}
+        editable={editable}
+        maxLength={maxLength}
+        accessibilityLabel={label}
+        accessibilityHint={t('suggestions.hint')}
+        onBlur={onBlur}
+        className={`min-h-12 rounded-xl border bg-surface-muted px-4 py-3 text-base leading-6 text-ink ${
+          error ? 'border-danger bg-danger-soft/30' : 'border-line focus:border-primary'
+        }`}
+        style={{ textAlignVertical: 'center' }}
+      />
 
-        {open ? (
-          <View
-            className="absolute left-0 right-0 mt-1 overflow-hidden rounded-xl border border-line bg-surface"
-            style={{ top: '100%', zIndex: 40, elevation: 8 }}
-          >
-            {value.trim() === '' && quickPicks.length > 0 ? (
-              <View className="border-b border-line px-3 py-2">
-                <AppText variant="caption">{t('suggestions.quickTitle')}</AppText>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                  <View className="mt-1 flex-row gap-2">
-                    {quickPicks.map((item) => (
-                      <Pressable
-                        key={`quick-${item.id}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={suggestionLabel(item, locale)}
-                        accessibilityHint={t('suggestions.use')}
-                        onPress={() => choose(item)}
-                        className="min-h-11 justify-center rounded-full border border-primary/30 bg-primary-soft px-3"
-                      >
-                        <AppText variant="caption" className="text-primary-dark">
-                          {suggestionLabel(item, locale)}
-                        </AppText>
-                      </Pressable>
-                    ))}
-                  </View>
-                </ScrollView>
+      {editable && hasSuggestions ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={open ? t('suggestions.hide') : t('suggestions.show')}
+          onPress={() => setExpanded((current) => !current)}
+          className="min-h-10 flex-row items-center justify-between rounded-lg border border-line bg-surface px-3"
+        >
+          <AppText variant="caption" className="text-primary-dark">
+            {open ? t('suggestions.hide') : t('suggestions.show')}
+          </AppText>
+          <Ionicons
+            name={open ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={theme.colors.primaryDark}
+          />
+        </Pressable>
+      ) : null}
+
+      {open ? (
+        <View className="gap-2 rounded-xl border border-line bg-surface p-3">
+          {queryEmpty && quickPicks.length > 0 ? (
+            <View className="gap-2">
+              <AppText variant="caption">{t('suggestions.quickTitle')}</AppText>
+              <View className="flex-row flex-wrap gap-2">
+                {quickPicks.map((item) => (
+                  <Pressable
+                    key={`quick-${item.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={suggestionLabel(item, displayLocale)}
+                    accessibilityHint={t('suggestions.use')}
+                    onPress={() => choose(item)}
+                    className="min-h-11 justify-center rounded-full border border-primary/30 bg-primary-soft px-3"
+                  >
+                    <AppText variant="caption" className="text-primary-dark">
+                      {suggestionLabel(item, displayLocale)}
+                    </AppText>
+                  </Pressable>
+                ))}
               </View>
-            ) : null}
+            </View>
+          ) : null}
 
-            <ScrollView style={{ maxHeight: 240 }} keyboardShouldPersistTaps="handled">
+          {!queryEmpty ? (
+            <View className="gap-1">
               {matches.map((item) => (
                 <Pressable
                   key={item.id}
                   accessibilityRole="button"
-                  accessibilityLabel={suggestionLabel(item, locale)}
+                  accessibilityLabel={suggestionLabel(item, displayLocale)}
                   accessibilityHint={t('suggestions.use')}
                   onPress={() => choose(item)}
-                  className="min-h-12 flex-row items-center justify-between gap-2 border-b border-line px-4 last:border-b-0"
+                  className="min-h-12 justify-center rounded-lg border-b border-line px-1 last:border-b-0"
                 >
-                  <AppText>{suggestionLabel(item, locale)}</AppText>
-                  {locale === 'bn' ? (
-                    <AppText variant="caption">{item.en}</AppText>
-                  ) : (
-                    <AppText variant="caption">{item.bn}</AppText>
-                  )}
+                  <AppText>{suggestionLabel(item, displayLocale)}</AppText>
                 </Pressable>
               ))}
-            </ScrollView>
-          </View>
-        ) : null}
-      </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       {error ? <AppText variant="error">{error}</AppText> : null}
     </View>
   );
