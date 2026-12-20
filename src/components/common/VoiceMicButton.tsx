@@ -48,6 +48,11 @@ export function VoiceMicButton({
           <Ionicons name="mic-outline" size={22} color={theme.colors.primaryDark} />
         )}
       </Pressable>
+      {listening ? (
+        <AppText variant="caption" className="text-center text-primary-dark">
+          {t('ai.voice.listening')}
+        </AppText>
+      ) : null}
       {error ? <AppText variant="error">{t(voiceInputErrorKey(error))}</AppText> : null}
     </View>
   );

@@ -33,6 +33,7 @@ import {
   hasPhotoSuggestionConsent,
 } from '@/features/ai/photoSuggestionConsent';
 import type { ChatMessage, Conversation, Diagnosis } from '@/features/ai/types';
+import { voiceOutputErrorKey } from '@/features/ai/voice/voiceOutputErrors';
 import { spokenDiagnosisSummary, spokenSummary } from '@/features/ai/voice/voiceText';
 import { useVoiceOutput } from '@/features/ai/voice/voiceOutput';
 import { useTranslation, type TranslationKey } from '@/i18n';
@@ -42,6 +43,7 @@ import { theme } from '@/theme';
 type Section = 'disease' | 'assistant';
 type SelectedImage = Awaited<ReturnType<typeof prepareDiagnosisImage>>;
 type AiScreenError = { key: TranslationKey; retryable: boolean };
+type FieldDraft = { kind: 'text'; text: string } | { kind: 'quick'; key: TranslationKey };
 
 const DISEASE_QUICK_KEYS = [
   'ai.disease.quick1',
@@ -140,7 +142,7 @@ function DiseaseCheck({
   const { profile } = useAuth();
   const queryClient = useQueryClient();
   const [cropName, setCropName] = useState('');
-  const [farmerQuestion, setFarmerQuestion] = useState('');
+  const [questionInput, setQuestionInput] = useState<FieldDraft>({ kind: 'text', text: '' });
   const [busy, setBusy] = useState(false);
   const [runner] = useState(() => createExclusiveRunner<void>(setBusy));
   const [error, setError] = useState<AiScreenError | null>(null);
@@ -153,6 +155,9 @@ function DiseaseCheck({
   const uid = profile?.uid;
   const consentLoaded = Boolean(uid && consentState?.uid === uid);
   const consented = Boolean(uid && consentState?.uid === uid && consentState.accepted);
+  // A chip selection is stored as a key, so an untouched question follows the
+  // active language; typed or dictated text is kept exactly as entered.
+  const farmerQuestion = questionInput.kind === 'quick' ? t(questionInput.key) : questionInput.text;
 
   useEffect(() => {
     if (!uid) return;
@@ -231,6 +236,7 @@ function DiseaseCheck({
         const question = farmerQuestion.trim();
         const diagnosis = await submitDiagnosis({
           image: prepared.image,
+          // Active UI locale drives the Gemini guidance language.
           language: locale,
           ...(crop ? { cropName: crop } : {}),
           ...(question ? { farmerQuestion: question } : {}),
@@ -260,6 +266,9 @@ function DiseaseCheck({
       }
     }
   }
+
+  const updateFarmerQuestion = (text: string) => setQuestionInput({ kind: 'text', text });
+  const chooseQuickQuestion = (key: TranslationKey) => setQuestionInput({ kind: 'quick', key });
 
   const followUpContext = (diagnosis: Diagnosis) =>
     t('ai.assistant.photoContext', {
@@ -305,7 +314,7 @@ function DiseaseCheck({
               label={t('ai.disease.questionLabel')}
               placeholder={t('ai.disease.questionPlaceholder')}
               value={farmerQuestion}
-              onChangeText={setFarmerQuestion}
+              onChangeText={updateFarmerQuestion}
               maxLength={300}
               multiline
               editable={consented}
@@ -316,7 +325,7 @@ function DiseaseCheck({
           <VoiceMicButton
             locale={locale}
             disabled={!consented}
-            onResult={(text) => setFarmerQuestion(text.slice(0, 300))}
+            onResult={(text) => updateFarmerQuestion(text.slice(0, 300))}
             testID="ai-question-mic"
           />
         </View>
@@ -330,7 +339,7 @@ function DiseaseCheck({
                 variant="outline"
                 className="min-h-11"
                 disabled={!consented}
-                onPress={() => setFarmerQuestion(t(key))}
+                onPress={() => chooseQuickQuestion(key)}
               />
             ))}
           </View>
@@ -448,7 +457,7 @@ function DiagnosisCard({
   onFollowUp: () => void;
 }) {
   const { t, locale } = useTranslation();
-  const { speak } = useVoiceOutput();
+  const { speak, error: voiceError } = useVoiceOutput();
   const spokenRef = useRef<string | null>(null);
   const statusKey =
     diagnosis.status === 'uncertain'
@@ -497,6 +506,11 @@ function DiagnosisCard({
         <SpeakButton text={spokenText} />
         <Button label={t('ai.disease.followUp')} variant="outline" onPress={onFollowUp} />
       </View>
+      {voiceError ? (
+        <AppText variant="caption" className="text-amber-700">
+          {t(voiceOutputErrorKey(voiceError))}
+        </AppText>
+      ) : null}
       <AppText variant="caption">{t('ai.disease.notice')}</AppText>
     </Card>
   );
@@ -511,13 +525,21 @@ function Assistant({
 }) {
   const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
-  const { speak } = useVoiceOutput();
+  const { speak, error: voiceError } = useVoiceOutput();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [draft, setDraft] = useState(initialDraft ?? '');
+  const [draftInput, setDraftInput] = useState<FieldDraft>(() => ({
+    kind: 'text',
+    text: initialDraft ?? '',
+  }));
   const [sending, setSending] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [failedDraft, setFailedDraft] = useState<string | null>(null);
+  // Chips keep their key, so the draft follows a locale switch until edited.
+  const draft = draftInput.kind === 'quick' ? t(draftInput.key) : draftInput.text;
+
+  const updateDraft = (text: string) => setDraftInput({ kind: 'text', text });
+  const chooseQuickChip = (key: TranslationKey) => setDraftInput({ kind: 'quick', key });
 
   const conversations = useQuery({
     queryKey: ['ai', 'conversations'],
@@ -555,12 +577,13 @@ function Assistant({
     try {
       const response = await sendAiMessage({
         message: trimmed,
+        // Active UI locale drives the Gemini reply language.
         language: locale,
         ...(conversationId ? { conversationId } : {}),
       });
       setConversationId(response.conversation.id);
       setMessages(response.conversation.messages);
-      setDraft('');
+      setDraftInput({ kind: 'text', text: '' });
       if (autoRead) {
         const lastReply = [...response.conversation.messages]
           .reverse()
@@ -617,7 +640,7 @@ function Assistant({
                   label={t(key)}
                   variant="outline"
                   className="min-h-11"
-                  onPress={() => setDraft(t(key))}
+                  onPress={() => chooseQuickChip(key)}
                 />
               ))}
             </View>
@@ -629,7 +652,7 @@ function Assistant({
               label={t('ai.assistant.messageLabel')}
               placeholder={t('ai.assistant.placeholder')}
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={updateDraft}
               multiline
               maxLength={1000}
               style={{ lineHeight: 24, minHeight: 72 }}
@@ -638,7 +661,7 @@ function Assistant({
           </View>
           <VoiceMicButton
             locale={locale}
-            onResult={(text) => setDraft(text.slice(0, 1000))}
+            onResult={(text) => updateDraft(text.slice(0, 1000))}
             testID="ai-assistant-mic"
           />
         </View>
@@ -648,6 +671,11 @@ function Assistant({
           disabled={draft.trim().length === 0 || sending}
           onPress={() => void send(draft)}
         />
+        {voiceError ? (
+          <AppText variant="caption" className="text-amber-700">
+            {t(voiceOutputErrorKey(voiceError))}
+          </AppText>
+        ) : null}
       </Card>
 
       <AppText variant="subtitle">{t('ai.assistant.historyTitle')}</AppText>
