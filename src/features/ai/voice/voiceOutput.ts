@@ -1,11 +1,23 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import type { Locale } from '@/types/locale';
 
+import { splitSpeechChunks } from './speechChunks';
+import { resolveSpeechVoice } from './voiceSupport';
+import {
+  speechErrorToCode,
+  type VoiceOutputErrorCode,
+} from './voiceOutputErrors';
+
+export type { VoiceOutputErrorCode } from './voiceOutputErrors';
+
 declare const require: (id: string) => unknown;
 
+const VOICE_LOAD_TIMEOUT_MS = 1500;
+
 let globalSpeaking = false;
+let speechGeneration = 0;
 const speakingListeners = new Set<() => void>();
 
 function setGlobalSpeaking(value: boolean) {
@@ -21,10 +33,31 @@ function subscribeSpeaking(listener: () => void) {
   };
 }
 
+type SpeechVoiceLike = {
+  language: string;
+  voiceURI?: string;
+  name?: string;
+  default?: boolean;
+};
+
+type SpeechErrorEventLike = { error?: string };
+
+type NativeVoiceLike = {
+  identifier: string;
+  language: string;
+};
+
 type SpeechSynthesisLike = {
   speaking: boolean;
+  pending: boolean;
+  paused: boolean;
   speak(utterance: unknown): void;
   cancel(): void;
+  resume?(): void;
+  getVoices?(): SpeechVoiceLike[];
+  addEventListener?(type: 'voiceschanged', listener: () => void): void;
+  removeEventListener?(type: 'voiceschanged', listener: () => void): void;
+  onvoiceschanged?: (() => void) | null;
 };
 
 type UtteranceLike = {
@@ -32,30 +65,50 @@ type UtteranceLike = {
   lang: string;
   rate: number;
   pitch: number;
+  voice?: SpeechVoiceLike | null;
   onstart: (() => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event?: SpeechErrorEventLike) => void) | null;
 };
 
 type UtteranceCtor = new (text: string) => UtteranceLike;
 
-type WebSpeechGlobal = typeof globalThis & {
+type WebSpeechGlobal = {
   speechSynthesis?: SpeechSynthesisLike;
   SpeechSynthesisUtterance?: UtteranceCtor;
 };
 
+type NativeSpeechModule = {
+  speak(
+    text: string,
+    options: {
+      language?: string;
+      voice?: string;
+      rate?: number;
+      pitch?: number;
+      onStart?: () => void;
+      onDone?: () => void;
+      onStopped?: () => void;
+      onError?: () => void;
+    },
+  ): void;
+  stop(): Promise<void>;
+  getAvailableVoicesAsync?(): Promise<NativeVoiceLike[]>;
+};
+
 function webSpeech(): WebSpeechGlobal | null {
   if (typeof globalThis === 'undefined') return null;
-  const candidate = globalThis as WebSpeechGlobal;
+  const candidate = globalThis as unknown as WebSpeechGlobal;
   if (candidate.speechSynthesis && candidate.SpeechSynthesisUtterance) return candidate;
   return null;
 }
 
-function nativeSpeech(): typeof import('expo-speech') | null {
+function nativeSpeech(): NativeSpeechModule | null {
   if (Platform.OS !== 'ios' && Platform.OS !== 'android') return null;
   try {
     // Lazy so web, tests and Expo Go without the module never crash at import.
-    return require('expo-speech') as typeof import('expo-speech');
+    const loaded = require('expo-speech') as NativeSpeechModule | null;
+    return typeof loaded?.speak === 'function' ? loaded : null;
   } catch {
     return null;
   }
@@ -74,75 +127,250 @@ export type SpeakOptions = {
   locale: Locale;
   onStart?: () => void;
   onDone?: () => void;
-  onError?: () => void;
+  onError?: (code: VoiceOutputErrorCode) => void;
 };
 
-/** Stop any queued or active utterance. Safe to call anywhere. */
-export function stopSpeaking(): void {
-  setGlobalSpeaking(false);
+/** Cancel only a real active/pending utterance, as Chrome dislikes blind cancels. */
+function cancelWebSpeech(): boolean {
   const web = webSpeech();
-  if (web?.speechSynthesis) {
-    try {
-      web.speechSynthesis.cancel();
-    } catch {
-      // A cancelled or unavailable engine must never crash the screen.
-    }
+  const synthesis = web?.speechSynthesis;
+  if (!synthesis || (!synthesis.speaking && !synthesis.pending)) return false;
+  try {
+    synthesis.cancel();
+    return true;
+  } catch {
+    return false;
   }
+}
+
+/** Stop any queued or active utterance. Returns true when Chrome was cancelled. */
+export function stopSpeaking(): boolean {
+  speechGeneration += 1;
+  setGlobalSpeaking(false);
+  const canceledWeb = cancelWebSpeech();
   const native = nativeSpeech();
   if (native) {
     void native.stop().catch(() => undefined);
   }
+  return canceledWeb;
+}
+
+function readWebVoices(synthesis: SpeechSynthesisLike): SpeechVoiceLike[] {
+  try {
+    return synthesis.getVoices?.() ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function findWebVoice(
+  synthesis: SpeechSynthesisLike,
+  locale: Locale,
+): SpeechVoiceLike | null {
+  return resolveSpeechVoice(readWebVoices(synthesis), locale);
 }
 
 /**
- * Speak text with the platform engine. Any previous utterance is stopped first,
- * so tapping Listen on another card never overlaps audio.
+ * Chrome sometimes populates voices only after `voiceschanged`. We wait only
+ * when the list is empty; Bangla still refuses to return an English substitute.
  */
-export function speakText(text: string, options: SpeakOptions): void {
-  const clean = text.trim();
-  if (!clean) return;
-  stopSpeaking();
+function waitForWebVoice(
+  synthesis: SpeechSynthesisLike,
+  locale: Locale,
+): Promise<SpeechVoiceLike | null> {
+  const immediate = findWebVoice(synthesis, locale);
+  if (immediate || locale !== 'bn') return Promise.resolve(immediate);
+
+  return new Promise((resolveVoice) => {
+    let settled = false;
+    const add = synthesis.addEventListener;
+    const remove = synthesis.removeEventListener;
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (add && remove) remove.call(synthesis, 'voiceschanged', check);
+      else synthesis.onvoiceschanged = null;
+    };
+    const finish = (voice: SpeechVoiceLike | null) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolveVoice(voice);
+    };
+    const check = () => {
+      const found = findWebVoice(synthesis, locale);
+      if (found) finish(found);
+    };
+
+    if (add && remove) add.call(synthesis, 'voiceschanged', check);
+    else synthesis.onvoiceschanged = check;
+    const timer = setTimeout(() => finish(findWebVoice(synthesis, locale)), VOICE_LOAD_TIMEOUT_MS);
+    check();
+  });
+}
+
+async function resolveNativeVoice(
+  module: NativeSpeechModule,
+  locale: Locale,
+): Promise<NativeVoiceLike | null> {
+  if (typeof module.getAvailableVoicesAsync !== 'function') return null;
+  try {
+    return resolveSpeechVoice(await module.getAvailableVoicesAsync(), locale);
+  } catch {
+    return null;
+  }
+}
+
+function warnWebError(
+  error: string | undefined,
+  voice: SpeechVoiceLike | null,
+  chunkLength: number,
+) {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) {
+    console.warn('[TTS]', {
+      error,
+      voiceName: voice?.name ?? null,
+      voiceLang: voice?.language ?? null,
+      chunkLength,
+    });
+  }
+}
+
+/**
+ * Speak text with a voice that matches the active locale. Web replies are
+ * queued in short, sentence-aligned chunks; Bangla never falls back to English,
+ * and a manual Listen press during auto-read stops the old speech instead of
+ * starting an overlapping second one.
+ */
+export async function speakText(text: string, options: SpeakOptions): Promise<void> {
+  const chunks = splitSpeechChunks(text);
+  if (chunks.length === 0) return;
+
+  const canceledWeb = stopSpeaking();
+  const generation = speechGeneration;
   setGlobalSpeaking(true);
 
-  const finish = (callback?: () => void) => {
+  let finished = false;
+  let chunkIndex = 0;
+  let startNotified = false;
+  const valid = () => !finished && generation === speechGeneration;
+  const finish = (callback?: () => void, code?: VoiceOutputErrorCode) => {
+    if (!valid()) return;
+    finished = true;
     setGlobalSpeaking(false);
-    callback?.();
+    if (code) options.onError?.(code);
+    else callback?.();
   };
 
-  const lang = speechLanguageTag(options.locale);
-  const web = webSpeech();
-  if (web?.speechSynthesis && web.SpeechSynthesisUtterance) {
-    try {
-      const utterance = new web.SpeechSynthesisUtterance(clean);
+  const speakQueue = (
+    synthesis: SpeechSynthesisLike,
+    utteranceCtor: UtteranceCtor,
+    voice: SpeechVoiceLike | null,
+    lang: string,
+  ) => {
+    const speakNext = () => {
+      if (!valid()) return;
+      if (chunkIndex >= chunks.length) {
+        finish(options.onDone);
+        return;
+      }
+
+      const chunk = chunks[chunkIndex++] ?? '';
+      if (synthesis.paused && typeof synthesis.resume === 'function') synthesis.resume();
+
+      const utterance = new utteranceCtor(chunk);
       utterance.lang = lang;
+      if (voice) utterance.voice = voice;
       utterance.rate = 0.98;
       utterance.pitch = 1;
-      utterance.onstart = () => options.onStart?.();
-      utterance.onend = () => finish(options.onDone);
-      utterance.onerror = () => finish(options.onError);
-      web.speechSynthesis.speak(utterance);
-    } catch {
-      finish(options.onError);
-    }
-    return;
-  }
+      utterance.onstart = () => {
+        if (!valid() || startNotified) return;
+        startNotified = true;
+        options.onStart?.();
+      };
+      utterance.onend = () => {
+        if (valid()) speakNext();
+      };
+      utterance.onerror = (event) => {
+        if (!valid()) return;
+        const error = event?.error;
+        warnWebError(error, voice, chunk.length);
+        const code = speechErrorToCode(error);
+        if (code === null) finish(options.onDone);
+        else finish(undefined, code);
+      };
 
-  const native = nativeSpeech();
-  if (!native) {
-    finish(options.onError);
-    return;
-  }
+      try {
+        synthesis.speak(utterance);
+      } catch (error) {
+        warnWebError(error instanceof Error ? error.message : 'speak', voice, chunk.length);
+        finish(undefined, 'failed');
+      }
+    };
+    return speakNext;
+  };
+
   try {
-    native.speak(clean, {
+    const lang = speechLanguageTag(options.locale);
+    const web = webSpeech();
+    if (web?.speechSynthesis && web.SpeechSynthesisUtterance) {
+      const synthesis = web.speechSynthesis;
+      const voices = readWebVoices(synthesis);
+
+      // Non-empty list: decide and speak in this same task so a user tap keeps
+      // its browser gesture. Only an empty list is worth waiting for.
+      if (voices.length > 0 || options.locale === 'en') {
+        const voice = resolveSpeechVoice(voices, options.locale);
+        if (options.locale === 'bn' && !voice) {
+          finish(undefined, 'banglaVoiceUnavailable');
+          return;
+        }
+        const start = speakQueue(synthesis, web.SpeechSynthesisUtterance, voice, lang);
+        if (canceledWeb) setTimeout(start, 0);
+        else start();
+        return;
+      }
+
+      const voice = await waitForWebVoice(synthesis, options.locale);
+      if (!valid()) return;
+      if (options.locale === 'bn' && !voice) {
+        finish(undefined, 'banglaVoiceUnavailable');
+        return;
+      }
+      speakQueue(synthesis, web.SpeechSynthesisUtterance, voice, lang)();
+      return;
+    }
+
+    const native = nativeSpeech();
+    if (!native) {
+      finish(undefined, 'failed');
+      return;
+    }
+    const voice = await resolveNativeVoice(native, options.locale);
+    if (!valid()) return;
+    if (options.locale === 'bn' && !voice) {
+      finish(undefined, 'banglaVoiceUnavailable');
+      return;
+    }
+
+    native.speak(chunks.join(' '), {
       language: lang,
+      ...(voice ? { voice: voice.identifier } : {}),
       rate: 0.98,
-      onStart: () => options.onStart?.(),
+      pitch: 1,
+      onStart: () => {
+        if (valid() && !startNotified) {
+          startNotified = true;
+          options.onStart?.();
+        }
+      },
       onDone: () => finish(options.onDone),
       onStopped: () => finish(options.onDone),
-      onError: () => finish(options.onError),
+      onError: () => finish(undefined, 'failed'),
     });
-  } catch {
-    finish(options.onError);
+  } catch (error) {
+    warnWebError(error instanceof Error ? error.message : 'speak', null, chunks[0]?.length ?? 0);
+    finish(undefined, 'failed');
   }
 }
 
@@ -156,16 +384,30 @@ function getSpeakingSnapshot(): boolean {
  */
 export function useVoiceOutput() {
   const speaking = useSyncExternalStore(subscribeSpeaking, getSpeakingSnapshot, getSpeakingSnapshot);
+  const [error, setError] = useState<VoiceOutputErrorCode | null>(null);
+  const mounted = useRef(true);
 
-  useEffect(() => stopSpeaking, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stopSpeaking();
+    };
+  }, []);
 
   const speak = useCallback((text: string, locale: Locale) => {
-    speakText(text, { locale });
+    setError(null);
+    void speakText(text, {
+      locale,
+      onError: (code) => {
+        if (mounted.current) setError(code);
+      },
+    });
   }, []);
 
   const stop = useCallback(() => {
     stopSpeaking();
   }, []);
 
-  return { speaking, supported: isVoiceOutputSupported(), speak, stop };
+  return { speaking, supported: isVoiceOutputSupported(), error, speak, stop };
 }
