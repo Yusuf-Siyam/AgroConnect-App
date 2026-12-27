@@ -18,6 +18,7 @@ import {
   listConversations,
 } from '../services/aiChat';
 import {
+  DiagnosisDuplicateError,
   createDiagnosis,
   deleteDiagnosis,
   getDiagnosis,
@@ -136,14 +137,26 @@ export function createAiRouter(
 
   router.post(
     '/diagnose',
-    asyncRoute(async (req, res) => {
+    asyncProviderRoute(async (req, res) => {
       assertPhotoAdviceConfigured();
       const input = parseOrThrow(diagnoseSchema, req.body);
       const uid = req.auth!.uid;
-      const diagnosis = await diagnosisRequests.run(diagnosisRequestKey(uid, input.image), () =>
-        createDiagnosis(uid, input, photoAdvisor, provider),
-      );
-      res.status(201).json(diagnosis);
+      const diagnosis = await diagnosisRequests
+        .run(diagnosisRequestKey(uid, input.image), () => createDiagnosis(uid, input, photoAdvisor, provider))
+        .catch((error: unknown) => {
+          if (error instanceof DiagnosisDuplicateError) {
+            res.status(409).json({
+              error: {
+                code: error.code,
+                message: error.message,
+                diagnosisId: error.diagnosisId,
+              },
+            });
+            return null;
+          }
+          throw error;
+        });
+      if (diagnosis) res.status(201).json(diagnosis);
     }),
   );
 

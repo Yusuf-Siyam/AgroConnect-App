@@ -18,6 +18,7 @@ import {
   deleteAiConversation,
   deleteDiagnosis,
   getAiConversation,
+  getDiagnosis,
   getAiPhotoStatus,
   isRetryableAiError,
   listAiConversations,
@@ -32,7 +33,13 @@ import {
   acceptPhotoSuggestionConsent,
   hasPhotoSuggestionConsent,
 } from '@/features/ai/photoSuggestionConsent';
-import type { ChatMessage, Conversation, Diagnosis } from '@/features/ai/types';
+import type {
+  ChatMessage,
+  Conversation,
+  Diagnosis,
+  DiagnosisImageAsset,
+  DiagnosisList,
+} from '@/features/ai/types';
 import { voiceOutputErrorKey } from '@/features/ai/voice/voiceOutputErrors';
 import { spokenDiagnosisSummary, spokenSummary } from '@/features/ai/voice/voiceText';
 import { useVoiceOutput } from '@/features/ai/voice/voiceOutput';
@@ -65,6 +72,33 @@ function codeOf(error: unknown): string | undefined {
     return typeof code === 'string' ? code : undefined;
   }
   return undefined;
+}
+
+function diagnosisIdOf(error: unknown): string | undefined {
+  if (typeof error === 'object' && error !== null && 'diagnosisId' in error) {
+    const id = (error as { diagnosisId?: unknown }).diagnosisId;
+    return typeof id === 'string' ? id : undefined;
+  }
+  return undefined;
+}
+
+/** Stored inline records omit base64 bytes, so compare only safe image fields. */
+function sameDiagnosisImage(
+  saved: DiagnosisImageAsset | undefined,
+  selected: DiagnosisImageAsset | undefined,
+): boolean {
+  if (!saved || !selected || saved.provider !== selected.provider) return false;
+  if (saved.provider === 'cloudinary' && selected.provider === 'cloudinary') {
+    return saved.publicId === selected.publicId;
+  }
+  if (saved.provider === 'inline' && selected.provider === 'inline') {
+    return saved.mimeType === selected.mimeType;
+  }
+  return false;
+}
+
+function isValidDate(value: string | undefined): boolean {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value));
 }
 
 export default function FarmerAiScreen() {
@@ -146,6 +180,7 @@ function DiseaseCheck({
   const [busy, setBusy] = useState(false);
   const [runner] = useState(() => createExclusiveRunner<void>(setBusy));
   const [error, setError] = useState<AiScreenError | null>(null);
+  const [notice, setNotice] = useState<TranslationKey | null>(null);
   const [selectedImage, setSelectedImage] = useState<SelectedImage>(null);
   const [result, setResult] = useState<Diagnosis | null>(null);
   const [consentState, setConsentState] = useState<{ uid: string; accepted: boolean } | null>(null);
@@ -202,6 +237,8 @@ function DiseaseCheck({
   const history = useQuery({
     queryKey: ['ai', 'diagnoses'],
     queryFn: () => listDiagnoses(),
+    refetchOnWindowFocus: false,
+    retry: false,
   });
 
   const remove = useMutation({
@@ -209,10 +246,12 @@ function DiseaseCheck({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['ai', 'diagnoses'] });
       setResult((current) => (current && current.id === remove.variables ? null : current));
+      setNotice(null);
     },
   });
 
   async function pickAndDiagnose(source: ImageSource | 'retry'): Promise<void> {
+    setNotice(null);
     if (!uid || !consented) return;
     if (photoState === 'disabled') {
       setError({ key: 'ai.error.photoNotConfigured', retryable: false });
@@ -242,9 +281,28 @@ function DiseaseCheck({
           ...(question ? { farmerQuestion: question } : {}),
         });
         setResult(diagnosis);
-        void queryClient.invalidateQueries({ queryKey: ['ai', 'diagnoses'] });
+        await queryClient.invalidateQueries({ queryKey: ['ai', 'diagnoses'] });
       });
     } catch (error) {
+      if (codeOf(error) === 'DIAGNOSIS_DUPLICATE') {
+        // Reopen the saved suggestion instead of leaving the farmer at a dead end.
+        await queryClient.invalidateQueries({ queryKey: ['ai', 'diagnoses'] });
+        const cached = queryClient.getQueryData<DiagnosisList>(['ai', 'diagnoses']);
+        const duplicateId = diagnosisIdOf(error);
+        let existing = duplicateId
+          ? cached?.items.find((item) => item.id === duplicateId)
+          : cached?.items.find((item) => sameDiagnosisImage(item.image, selectedImage?.image));
+        // A duplicate older than the first history page still has an exact saved record.
+        if (!existing && duplicateId) {
+          existing = await getDiagnosis(duplicateId).catch(() => undefined);
+        }
+        if (existing) {
+          setResult(existing);
+          setError(null);
+          setNotice('ai.disease.duplicateOpened');
+          return;
+        }
+      }
       if (error instanceof ImagePermissionError) {
         setError({
           key:
@@ -390,6 +448,7 @@ function DiseaseCheck({
             onPress={() => void pickAndDiagnose('retry')}
           />
         ) : null}
+        {notice ? <AppText variant="caption">{t(notice)}</AppText> : null}
       </Card>
 
       {result ? (
@@ -415,7 +474,9 @@ function DiseaseCheck({
       {history.data?.items.map((item) => (
         <Card key={item.id} className="gap-2">
           <AppText variant="label">{item.cropName ?? t('ai.disease.cropPlaceholder')}</AppText>
-          <AppText variant="caption">{new Date(item.createdAt).toLocaleString()}</AppText>
+          {isValidDate(item.createdAt) ? (
+            <AppText variant="caption">{new Date(item.createdAt).toLocaleString()}</AppText>
+          ) : null}
           <AppText>{item.status === 'uncertain' ? t('ai.disease.status.uncertain') : item.result.label}</AppText>
           <View className="flex-row flex-wrap gap-2">
             <Button label={t('ai.disease.view')} variant="outline" onPress={() => setResult(item)} />
@@ -459,6 +520,9 @@ function DiagnosisCard({
   const { t, locale } = useTranslation();
   const { speak, error: voiceError } = useVoiceOutput();
   const spokenRef = useRef<string | null>(null);
+  const alternatives = Array.isArray(diagnosis.result.alternatives)
+    ? diagnosis.result.alternatives
+    : [];
   const statusKey =
     diagnosis.status === 'uncertain'
       ? 'ai.disease.status.uncertain'
@@ -470,8 +534,8 @@ function DiagnosisCard({
       t('ai.disease.resultTitle'),
       t(statusKey),
       diagnosis.status !== 'uncertain' ? diagnosis.result.label : null,
-      diagnosis.result.alternatives.length > 0
-        ? `${t('ai.disease.alternatives')}: ${diagnosis.result.alternatives.join(', ')}`
+      alternatives.length > 0
+        ? `${t('ai.disease.alternatives')}: ${alternatives.join(', ')}`
         : null,
       diagnosis.guidance,
     ],
@@ -490,9 +554,9 @@ function DiagnosisCard({
       <AppText variant="subtitle">{t('ai.disease.resultTitle')}</AppText>
       <AppText variant="label">{t(statusKey)}</AppText>
       {diagnosis.status !== 'uncertain' ? <AppText>{diagnosis.result.label}</AppText> : null}
-      {diagnosis.result.alternatives.length > 0 ? (
+      {alternatives.length > 0 ? (
         <AppText variant="caption">
-          {t('ai.disease.alternatives')}: {diagnosis.result.alternatives.join(', ')}
+          {t('ai.disease.alternatives')}: {alternatives.join(', ')}
         </AppText>
       ) : null}
       {diagnosis.guidance ? <AppText>{diagnosis.guidance}</AppText> : null}

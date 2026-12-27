@@ -813,6 +813,7 @@ export const bn: Record<TranslationKey, string> = {
   'ai.disease.tips': 'ভালো দিনের আলো ব্যবহার করুন, আক্রান্ত পাতায় ফোকাস দিন, ঝাপসা এড়ান এবং পুরো গাছটি রাখুন।',
   'ai.disease.historyTitle': 'আগের ছবির পরামর্শ',
   'ai.disease.historyEmpty': 'এখনো কোনো এআই ছবির পরামর্শ সংরক্ষিত নেই।',
+  'ai.disease.duplicateOpened': 'এই ছবির সংরক্ষিত পরামর্শ খোলা হয়েছে।',
   'ai.disease.view': 'দেখুন',
   'ai.disease.delete': 'মুছুন',
   'ai.permission.cameraDenied': 'ফসলের ছবি তুলতে ক্যামেরা অনুমতি দরকার। অনুমতি দিয়ে আবার চেষ্টা করুন।',

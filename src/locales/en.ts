@@ -811,6 +811,7 @@ export const en = {
   'ai.disease.tips': 'Use good daylight, focus on the affected leaf, avoid blur and include the whole plant.',
   'ai.disease.historyTitle': 'Previous photo suggestions',
   'ai.disease.historyEmpty': 'No AI photo suggestions saved yet.',
+  'ai.disease.duplicateOpened': 'Opened the saved suggestion for this photo.',
   'ai.disease.view': 'View',
   'ai.disease.delete': 'Delete',
   'ai.permission.cameraDenied': 'Camera access is needed to take a crop photo. Please allow it and try again.',

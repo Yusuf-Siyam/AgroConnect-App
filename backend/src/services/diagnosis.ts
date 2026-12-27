@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
@@ -74,6 +74,20 @@ const storedDiagnosisSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 });
+
+/** Dev-only, code/name/message only: never log image data, crop text or secrets. */
+function warnDiagnosisFirestoreFailure(scope: string, error: unknown): void {
+  if (env.nodeEnv === 'production') return;
+  const details =
+    typeof error === 'object' && error !== null
+      ? (error as { code?: unknown; name?: unknown; message?: unknown })
+      : {};
+  console.warn(`[${scope}] Firestore listing failed`, {
+    code: typeof details.code === 'string' || typeof details.code === 'number' ? details.code : null,
+    name: typeof details.name === 'string' ? details.name : null,
+    message: typeof details.message === 'string' ? details.message : null,
+  });
+}
 
 /** Minimal write surface used by createDiagnosis; test doubles implement this. */
 export type DiagnosisWriteStore = {
@@ -222,6 +236,23 @@ function serializeDiagnosis(id: string, data: unknown): Diagnosis {
   return diagnosis;
 }
 
+/** One malformed legacy document must never hide the rest of the history. */
+function parseStoredDiagnosis(id: string, data: unknown): Diagnosis | null {
+  if (!storedDiagnosisSchema.safeParse(data).success) return null;
+  try {
+    return serializeDiagnosis(id, data);
+  } catch {
+    return null;
+  }
+}
+
+export class DiagnosisDuplicateError extends HttpError {
+  constructor(public readonly diagnosisId: string) {
+    super(409, 'DIAGNOSIS_DUPLICATE', 'This suggestion already exists.');
+    this.name = 'DiagnosisDuplicateError';
+  }
+}
+
 async function getOwnedDiagnosis(userId: string, diagnosisId: string): Promise<Diagnosis> {
   const { firestore } = getFirebaseAdmin();
   const snapshot = await firestore.collection('cropDiagnoses').doc(diagnosisId).get();
@@ -336,25 +367,43 @@ export async function createDiagnosis(
   };
 
   const store = dependencies.store ?? (getFirebaseAdmin().firestore as unknown as DiagnosisWriteStore);
-  const ref = store.collection('cropDiagnoses').doc(prepared.diagnosisId);
-  const existing = await ref.get();
+  let targetId = prepared.diagnosisId;
+  const existing = await store.collection('cropDiagnoses').doc(targetId).get();
   if (existing.exists) {
-    throw new HttpError(409, 'DIAGNOSIS_DUPLICATE', 'This suggestion already exists.');
+    const existingData = existing.data();
+    const owned =
+      typeof existingData === 'object' &&
+      existingData !== null &&
+      (existingData as { userId?: unknown }).userId === userId;
+    const saved = owned ? parseStoredDiagnosis(targetId, existingData) : null;
+    if (saved) throw new DiagnosisDuplicateError(saved.id);
+    // A broken or foreign record must not block this farmer or be overwritten.
+    targetId = `${prepared.diagnosisId}-${randomUUID().slice(0, 8)}`;
   }
-  await ref.set(record);
-  return serializeDiagnosis(prepared.diagnosisId, record);
+  await store.collection('cropDiagnoses').doc(targetId).set(record);
+  return serializeDiagnosis(targetId, record);
 }
 
 export async function listDiagnoses(userId: string, query: PaginationInput): Promise<DiagnosisList> {
   const { firestore } = getFirebaseAdmin();
-  const base = firestore.collection('cropDiagnoses').where('userId', '==', userId);
-  const [all, page] = await Promise.all([
-    base.get(),
-    base.orderBy('createdAt', 'desc').limit(query.limit).offset(query.offset).get(),
-  ]);
+  // One single-field query only. Sorting and paging in memory keeps history
+  // available when a userId+createdAt composite index is missing or pending.
+  const snapshot = await firestore
+    .collection('cropDiagnoses')
+    .where('userId', '==', userId)
+    .get()
+    .catch((error: unknown) => {
+      warnDiagnosisFirestoreFailure('diagnosis.listDiagnoses', error);
+      throw error;
+    });
+  const diagnoses = snapshot.docs
+    .map((document) => parseStoredDiagnosis(document.id, document.data()))
+    .filter((item): item is Diagnosis => item !== null && item.userId === userId)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id));
+
   return {
-    items: page.docs.map((document) => serializeDiagnosis(document.id, document.data())),
-    total: all.size,
+    items: diagnoses.slice(query.offset, query.offset + query.limit),
+    total: diagnoses.length,
     limit: query.limit,
     offset: query.offset,
   };

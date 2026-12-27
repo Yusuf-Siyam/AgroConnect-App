@@ -74,14 +74,19 @@ api.interceptors.response.use(
 export type ApiError = {
   code: string;
   message: string;
+  /** Set only on duplicate AI photo suggestions so the UI can reopen the saved result. */
+  diagnosisId?: string;
 };
 
 export function toApiError(error: unknown): ApiError {
   if (isAxiosError(error)) {
-    const data = error.response?.data as { error?: { code?: string; message?: string } } | undefined;
+    const data = error.response?.data as
+      | { error?: { code?: string; message?: string; diagnosisId?: string } }
+      | undefined;
     const apiError = {
       code: data?.error?.code ?? (error.response ? `HTTP_${error.response.status}` : 'NETWORK_ERROR'),
       message: data?.error?.message ?? error.message,
+      ...(typeof data?.error?.diagnosisId === 'string' ? { diagnosisId: data.error.diagnosisId } : {}),
     };
     if (__DEV__) {
       console.warn('[api] request failed', {
@@ -103,6 +108,9 @@ export function toApiError(error: unknown): ApiError {
     return {
       code: error.code,
       message: 'message' in error && typeof error.message === 'string' ? error.message : error.code,
+      ...('diagnosisId' in error && typeof error.diagnosisId === 'string'
+        ? { diagnosisId: error.diagnosisId }
+        : {}),
     };
   }
 

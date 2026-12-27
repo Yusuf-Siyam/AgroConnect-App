@@ -63,8 +63,35 @@ export function submitDiagnosis(input: {
   return request(() => api.post<Diagnosis>('/api/ai/diagnose', input, { timeout: 120_000 }));
 }
 
-export function listDiagnoses(limit = 20, offset = 0): Promise<DiagnosisList> {
-  return request(() => api.get<DiagnosisList>('/api/ai/diagnoses', { params: { limit, offset } }));
+function isRenderableDiagnosis(value: unknown): value is Diagnosis {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<Diagnosis>;
+  return (
+    typeof item.id === 'string' &&
+    typeof item.createdAt === 'string' &&
+    Number.isFinite(Date.parse(item.createdAt)) &&
+    typeof item.status === 'string' &&
+    typeof item.result === 'object' &&
+    item.result !== null &&
+    typeof item.result.label === 'string'
+  );
+}
+
+export async function listDiagnoses(limit = 20, offset = 0): Promise<DiagnosisList> {
+  const data = await request<DiagnosisList>(() =>
+    api.get<DiagnosisList>('/api/ai/diagnoses', { params: { limit, offset } }),
+  );
+  const items = Array.isArray(data.items) ? data.items.filter(isRenderableDiagnosis) : [];
+  return {
+    items,
+    total: typeof data.total === 'number' ? data.total : items.length,
+    limit: typeof data.limit === 'number' ? data.limit : limit,
+    offset: typeof data.offset === 'number' ? data.offset : offset,
+  };
+}
+
+export function getDiagnosis(diagnosisId: string): Promise<Diagnosis> {
+  return request(() => api.get<Diagnosis>(`/api/ai/diagnoses/${diagnosisId}`));
 }
 
 export function deleteDiagnosis(diagnosisId: string): Promise<void> {
