@@ -24,21 +24,30 @@ export function resolveVoiceOutputSupport(input: {
   return input.hasWebSpeech || input.hasNativeSpeech;
 }
 
-function normalizeLanguageTag(value: string): string {
-  return value.trim().toLocaleLowerCase().replace(/_/g, '-');
+function normalizeLanguageTag(value: unknown): string {
+  return typeof value === 'string'
+    ? value.trim().toLocaleLowerCase().replace(/_/g, '-')
+    : '';
 }
+
+type VoiceLanguageFields = {
+  /** Native voices use `language`; Chrome Web Speech uses `lang`. */
+  language?: unknown;
+  lang?: unknown;
+};
 
 /**
  * Pick a voice for the active locale without ever substituting another
  * language. Bangla prefers bn-BD, then bn-IN, then any other Bengali voice.
  */
-export function resolveSpeechVoice<T extends { language: string }>(
-  voices: T[],
+export function resolveSpeechVoice<T extends VoiceLanguageFields>(
+  voices: T[] | undefined | null,
   locale: Locale,
 ): T | null {
+  if (!Array.isArray(voices)) return null;
   const normalized = voices.map((voice) => ({
     voice,
-    language: normalizeLanguageTag(voice.language),
+    language: normalizeLanguageTag(voice?.lang ?? voice?.language),
   }));
   const preferred = locale === 'bn' ? ['bn-bd', 'bn-in'] : ['en-us'];
   for (const tag of preferred) {

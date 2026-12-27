@@ -20,6 +20,7 @@ type SpeakButtonProps = {
 export function SpeakButton({ text, className = '', variant = 'outline' }: SpeakButtonProps) {
   const { t, locale } = useTranslation();
   const { speaking, supported, error, speak, stop } = useVoiceOutput();
+  const canSpeak = typeof text === 'string' && text.trim().length > 0;
 
   return (
     <View className="gap-1">
@@ -27,7 +28,7 @@ export function SpeakButton({ text, className = '', variant = 'outline' }: Speak
         label={speaking ? t('ai.voice.stop') : t('ai.voice.listen')}
         variant={variant}
         className={className}
-        disabled={!supported || !text.trim()}
+        disabled={!supported || !canSpeak}
         onPress={() => (speaking ? stop() : speak(text, locale))}
       />
       {error ? (

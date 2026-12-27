@@ -34,7 +34,9 @@ function subscribeSpeaking(listener: () => void) {
 }
 
 type SpeechVoiceLike = {
-  language: string;
+  /** Chrome Web Speech exposes `lang`; native voices expose `language`. */
+  language?: string;
+  lang?: string;
   voiceURI?: string;
   name?: string;
   default?: boolean;
@@ -225,13 +227,15 @@ function warnWebError(
   error: string | undefined,
   voice: SpeechVoiceLike | null,
   chunkLength: number,
+  err?: unknown,
 ) {
   if (typeof __DEV__ !== 'undefined' && __DEV__) {
     console.warn('[TTS]', {
       error,
       voiceName: voice?.name ?? null,
-      voiceLang: voice?.language ?? null,
+      voiceLang: voice?.language ?? voice?.lang ?? null,
       chunkLength,
+      stack: err instanceof Error ? err.stack : undefined,
     });
   }
 }
@@ -303,7 +307,7 @@ export async function speakText(text: string, options: SpeakOptions): Promise<vo
       try {
         synthesis.speak(utterance);
       } catch (error) {
-        warnWebError(error instanceof Error ? error.message : 'speak', voice, chunk.length);
+        warnWebError(error instanceof Error ? error.message : 'speak', voice, chunk.length, error);
         finish(undefined, 'failed');
       }
     };
@@ -369,7 +373,7 @@ export async function speakText(text: string, options: SpeakOptions): Promise<vo
       onError: () => finish(undefined, 'failed'),
     });
   } catch (error) {
-    warnWebError(error instanceof Error ? error.message : 'speak', null, chunks[0]?.length ?? 0);
+    warnWebError(error instanceof Error ? error.message : 'speak', null, chunks[0]?.length ?? 0, error);
     finish(undefined, 'failed');
   }
 }

@@ -74,6 +74,22 @@ describe('voice environment fallback', () => {
     assert.equal(resolveSpeechVoice([{ language: 'en-GB', id: 'en-gb' }], 'bn'), null);
   });
 
+  it('accepts Chrome `lang` voices and tolerates missing voice fields', () => {
+    const chromeVoice = { lang: 'bn-BD', name: 'Bangla' };
+    assert.equal(resolveSpeechVoice([chromeVoice], 'bn'), chromeVoice);
+    assert.equal(
+      resolveSpeechVoice([{ language: undefined, lang: undefined, name: undefined }], 'bn'),
+      null,
+    );
+    assert.equal(resolveSpeechVoice([{ lang: 'en-US' }], 'bn'), null);
+    assert.equal(resolveSpeechVoice(undefined, 'bn'), null);
+  });
+
+  it('does not throw on undefined speech text or error events', () => {
+    assert.deepEqual(splitSpeechChunks(undefined as unknown as string), []);
+    assert.equal(speechErrorToCode(undefined as unknown as string), 'failed');
+  });
+
   it('splits long replies into sentence-aligned, bounded chunks', () => {
     const text = `${'প্রথম বাক্য। '.repeat(15)}\nSecond question? Third line!`;
     const chunks = splitSpeechChunks(text);

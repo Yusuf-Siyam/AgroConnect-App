@@ -525,7 +525,7 @@ function Assistant({
 }) {
   const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
-  const { speak, error: voiceError } = useVoiceOutput();
+  const { speak } = useVoiceOutput();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draftInput, setDraftInput] = useState<FieldDraft>(() => ({
@@ -675,11 +675,6 @@ function Assistant({
           disabled={draft.trim().length === 0 || sending}
           onPress={() => void send(draft)}
         />
-        {voiceError ? (
-          <AppText variant="caption" className="text-amber-700">
-            {t(voiceOutputErrorKey(voiceError))}
-          </AppText>
-        ) : null}
       </Card>
 
       <AppText variant="subtitle">{t('ai.assistant.historyTitle')}</AppText>

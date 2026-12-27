@@ -29,7 +29,7 @@ export function splitSpeechChunks(
   text: string,
   maxChars = SPEECH_CHUNK_MAX_CHARS,
 ): string[] {
-  const clean = text.trim();
+  const clean = typeof text === 'string' ? text.trim() : '';
   if (!clean || maxChars < 1) return [];
 
   const sentences = (clean.match(SENTENCE_PATTERN) ?? [clean])
