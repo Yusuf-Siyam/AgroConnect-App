@@ -10,7 +10,7 @@ import { createRateLimiter } from '../middleware/rateLimit';
 import { createCropDiseaseClassifier } from '../providers/diseaseClassifier';
 import { createGeminiTextProvider } from '../providers/gemini';
 import { createPhotoAdvisor } from '../providers/photoAdvisor';
-import { toAiHttpError } from '../providers/aiErrors';
+import { AiProviderError, toAiHttpError } from '../providers/aiErrors';
 import {
   chatWithFarmer,
   deleteConversation,
@@ -56,17 +56,27 @@ function diagnosisRequestKey(userId: string, image: DiagnosisImageAsset): string
   return `${userId}:${createHash('sha256').update(fingerprint).digest('hex')}`;
 }
 
+/** Read-only/history routes must not disguise storage failures as provider errors. */
 function asyncRoute(
   handler: (req: Request, res: Response) => Promise<void>,
 ) {
   return (req: Request, res: Response, next: NextFunction) => {
+    handler(req, res).catch(next);
+  };
+}
+
+/** Only generation/diagnosis routes may translate real provider failures. */
+function asyncProviderRoute(
+  handler: (req: Request, res: Response) => Promise<void>,
+) {
+  return (req: Request, res: Response, next: NextFunction) => {
     handler(req, res).catch((error: unknown) => {
-      if (error instanceof HttpError) {
-        next(error);
+      if (error instanceof AiProviderError) {
+        const mapped = toAiHttpError(error);
+        next(new HttpError(mapped.statusCode, mapped.code, mapped.message));
         return;
       }
-      const mapped = toAiHttpError(error);
-      next(new HttpError(mapped.statusCode, mapped.code, mapped.message));
+      next(error);
     });
   };
 }
@@ -93,7 +103,7 @@ export function createAiRouter(
 
   router.post(
     '/chat',
-    asyncRoute(async (req, res) => {
+    asyncProviderRoute(async (req, res) => {
       const input = parseOrThrow(chatSchema, req.body);
       res.json(await chatWithFarmer(req.auth!.uid, input, provider));
     }),

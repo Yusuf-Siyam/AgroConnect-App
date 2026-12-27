@@ -58,9 +58,11 @@ export function toAiHttpError(error: unknown): {
     return { statusCode, code: error.code, message: error.message };
   }
 
+  // Unknown failures are not Gemini failures. Keep 502 AI_PROVIDER_ERROR
+  // reserved for real AiProviderError instances during generation/diagnosis.
   return {
-    statusCode: 502,
-    code: 'AI_PROVIDER_ERROR',
-    message: 'The AI provider could not complete this request. Please try again.',
+    statusCode: 500,
+    code: 'INTERNAL_ERROR',
+    message: 'Internal server error',
   };
 }

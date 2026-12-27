@@ -544,6 +544,10 @@ function Assistant({
   const conversations = useQuery({
     queryKey: ['ai', 'conversations'],
     queryFn: () => listAiConversations(),
+    // Focus refetch spam made a failing history read repeat on every tab switch.
+    refetchOnWindowFocus: false,
+    // No automatic retries for 4xx/repeated 5xx; the error view keeps manual Retry.
+    retry: false,
   });
 
   const remove = useMutation({

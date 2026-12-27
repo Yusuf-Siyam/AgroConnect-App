@@ -26,6 +26,20 @@ const storedConversationSchema = z.object({
   updatedAt: z.string(),
 });
 
+/** Dev-only, code/name/message only: never log conversation text or user ids. */
+function warnFirestoreListingFailure(scope: string, error: unknown): void {
+  if (env.nodeEnv === 'production') return;
+  const details =
+    typeof error === 'object' && error !== null
+      ? (error as { code?: unknown; name?: unknown; message?: unknown })
+      : {};
+  console.warn(`[${scope}] Firestore listing failed`, {
+    code: typeof details.code === 'string' || typeof details.code === 'number' ? details.code : null,
+    name: typeof details.name === 'string' ? details.name : null,
+    message: typeof details.message === 'string' ? details.message : null,
+  });
+}
+
 export function resolveLanguage(message: string, requested?: AiLanguage): AiLanguage {
   if (BENGALI_SCRIPT.test(message)) return 'bn';
   if (requested) return requested;
@@ -142,15 +156,24 @@ export async function listConversations(
   query: PaginationInput,
 ): Promise<ConversationList> {
   const { firestore } = getFirebaseAdmin();
-  const base = firestore.collection('farmingConversations').where('userId', '==', userId);
-  const [all, page] = await Promise.all([
-    base.get(),
-    base.orderBy('updatedAt', 'desc').limit(query.limit).offset(query.offset).get(),
-  ]);
+  // One single-field query only. Sorting and paging in memory keeps history
+  // available when a userId+updatedAt composite index is missing or pending.
+  const snapshot = await firestore
+    .collection('farmingConversations')
+    .where('userId', '==', userId)
+    .get()
+    .catch((error: unknown) => {
+      warnFirestoreListingFailure('aiChat.listConversations', error);
+      throw error;
+    });
+  const conversations = snapshot.docs
+    .map((document) => serializeConversation(document.id, document.data()))
+    .filter((conversation) => conversation.userId === userId)
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || right.id.localeCompare(left.id));
 
   return {
-    items: page.docs.map((document) => serializeConversation(document.id, document.data())),
-    total: all.size,
+    items: conversations.slice(query.offset, query.offset + query.limit),
+    total: conversations.length,
     limit: query.limit,
     offset: query.offset,
   };
