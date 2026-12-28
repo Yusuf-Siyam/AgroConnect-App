@@ -58,10 +58,11 @@ export default function TransporterDashboardScreen() {
   }
 
   const transporter = profile.data;
-  const activeDeliveries =
-    deliveries.data?.items.filter((job) =>
-      ['shipment_accepted', 'collected', 'shipped'].includes(job.orderStatus),
-    ) ?? [];
+  const activeDeliveries = Array.isArray(deliveries.data?.items)
+    ? deliveries.data.items.filter((job) =>
+        ['shipment_accepted', 'collected', 'shipped'].includes(job.orderStatus),
+      )
+    : [];
 
   return (
     <TransporterPage
