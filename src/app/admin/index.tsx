@@ -26,7 +26,12 @@ export default function AdminDashboardScreen() {
     : [];
 
   return (
-    <AdminPage title={t('admin.title')} subtitle={t('admin.subtitle')}>
+    <AdminPage
+      title={t('admin.title')}
+      subtitle={t('admin.subtitle')}
+      onRefresh={() => void overview.refetch()}
+      refreshing={overview.isFetching && !overview.isPending}
+    >
       <Card className="gap-3 border-primary/15 bg-primary-soft">
         <AppText variant="caption" className="text-primary-dark">
           {t('dashboard.secureAdmin')}

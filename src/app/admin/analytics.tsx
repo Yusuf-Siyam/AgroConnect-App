@@ -62,7 +62,12 @@ export default function AdminAnalyticsScreen() {
     : [];
 
   return (
-    <AdminPage title={t('admin.analytics.title')} subtitle={t('admin.analytics.subtitle')}>
+    <AdminPage
+      title={t('admin.analytics.title')}
+      subtitle={t('admin.analytics.subtitle')}
+      onRefresh={() => void analytics.refetch()}
+      refreshing={analytics.isFetching && !analytics.isPending}
+    >
       {analytics.isPending ? (
         <Card className="gap-3">
           <Skeleton height={18} />

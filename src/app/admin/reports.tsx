@@ -75,7 +75,12 @@ export default function AdminReportsScreen() {
   const actionError = update.error as { code?: string } | null;
 
   return (
-    <AdminPage title={t('admin.reports.title')} subtitle={t('admin.reports.subtitle')}>
+    <AdminPage
+      title={t('admin.reports.title')}
+      subtitle={t('admin.reports.subtitle')}
+      onRefresh={() => void reports.refetch()}
+      refreshing={reports.isFetching && !reports.isPending}
+    >
       <Card className="flex-row flex-wrap gap-2">
         <Button
           label={t('common.all')}

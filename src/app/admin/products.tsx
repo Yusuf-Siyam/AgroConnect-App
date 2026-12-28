@@ -74,7 +74,12 @@ export default function AdminProductsScreen() {
   const actionError = moderation.error as { code?: string } | null;
 
   return (
-    <AdminPage title={t('admin.products.title')} subtitle={t('admin.products.subtitle')}>
+    <AdminPage
+      title={t('admin.products.title')}
+      subtitle={t('admin.products.subtitle')}
+      onRefresh={() => void products.refetch()}
+      refreshing={products.isFetching && !products.isPending}
+    >
       <Card>
         <TextField
           label={t('admin.products.searchLabel')}

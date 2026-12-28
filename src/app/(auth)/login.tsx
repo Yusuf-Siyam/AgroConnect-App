@@ -27,7 +27,10 @@ export default function LoginScreen() {
     clearError();
     try {
       const profile = await signIn(values);
-      const destination = readReturnPath() ?? homePathForRole(profile.role);
+      // Admin sign-in always lands directly on the admin dashboard; a stale
+      // return path from another role must never divert an admin session.
+      const destination =
+        profile.role === 'admin' ? '/admin' : readReturnPath() ?? homePathForRole(profile.role);
       consumeReturnPath();
       router.replace(destination as Href);
     } catch {

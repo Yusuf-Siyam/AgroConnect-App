@@ -17,7 +17,12 @@ export default function AdminOrdersScreen() {
   const orders = useQuery({ queryKey: ['admin', 'orders'], queryFn: () => listAdminOrders({ limit: 100 }) });
 
   return (
-    <AdminPage title={t('admin.orders.title')} subtitle={t('admin.orders.subtitle')}>
+    <AdminPage
+      title={t('admin.orders.title')}
+      subtitle={t('admin.orders.subtitle')}
+      onRefresh={() => void orders.refetch()}
+      refreshing={orders.isFetching && !orders.isPending}
+    >
       {orders.isPending ? (
         <Card className="gap-3">
           <Skeleton height={18} />
