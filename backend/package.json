@@ -13,6 +13,7 @@
     "ai:check-vision": "tsx src/scripts/checkVision.ts",
     "ai:check-text": "tsx src/scripts/checkGeminiText.ts",
     "admin:provision": "tsx src/scripts/provision-admin.ts",
+    "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "market:import": "tsx src/scripts/import-market-prices.ts",
     "import:prices": "tsx src/scripts/import-price-predictions.ts",
     "seed:dev-demo": "tsx src/scripts/seedDevDemo.ts",

@@ -66,7 +66,7 @@ Update this table at the end of every phase.
 | 09 | AI Integration | Complete |
 | 10 | Communication | Complete |
 | 11 | Advanced Features | Complete |
-| 12 | Admin and Deployment | Not started |
+| 12 | Admin and Deployment | In progress |
 | 07B | Payments and Transaction History | Deferred |
 
 Status values: `Not started` / `In progress` / `Complete` / `Blocked`. `Deferred` means the phase is planned but intentionally scheduled after Phase 12.
@@ -549,17 +549,17 @@ Implement individually:
 **Result:** Phase 11 feature delivery is complete plus the scoped voice-assistant add-on. Reputation, harvest, traceability, emergency listings, group buying, statistical price prediction, offline mode and the free voice/suggestion add-on are implemented with backend-owned writes, Firestore rules/indexes, tests, and mobile UI. Production group expiry scheduling, agriculture-expert review of bundled guides, a trusted price-observation feed and real-device speech quality remain owner tasks/UNVERIFIED (see `RUN.md` and `PROGRESS.md`).
 
 ### Phase 12 - Admin and Deployment
-- [ ] Admin dashboard
-- [ ] User verification
-- [ ] Product moderation
-- [ ] Complaint management
-- [ ] Order monitoring
-- [ ] Analytics
-- [ ] Security audit
+- [x] Admin dashboard
+- [x] User verification
+- [x] Product moderation
+- [x] Complaint management
+- [x] Order monitoring
+- [x] Analytics
+- [x] Security audit
 - [ ] Testing
 - [ ] Production deployment
 
-**Result:** production-ready application.
+**Result:** admin governance controls (including payment and commission monitoring) are implemented behind server-side admin claims. Testing on live credentials and production deployment remain pending external credentials and hosting decisions.
 
 ### Phase 07B - Payments and Transaction History (deferred)
 - [ ] Payment initiation and server-side verification
@@ -766,7 +766,7 @@ Firebase initialization is lazy: the app and backend start without credentials, 
 1. In Firebase **Authentication → Sign-in method**, enable **Email/Password**. Add your web/mobile auth domains to **Authorized domains** when deploying.
 2. Fill the root `.env` Firebase public values and `backend/.env` Admin SDK values described above. The mobile app works without `EXPO_PUBLIC_API_BASE_URL`, but backend token-verification/profile calls require it.
 3. Public registration accepts `farmer`, `buyer`, and `transporter`. Transporter registration also stores vehicle type and registration number; all new accounts start with `isVerified: false`. Admin is never offered in public registration.
-4. To create an admin, first register the user normally and copy its Firebase UID. Then run from `backend/`: `npm run admin:provision -- <firebase-uid>`. This sets the trusted `admin` and `role: admin` custom claims and updates the user's Firestore profile. The user must sign in again (or refresh the token) to receive the claim.
+4. To create or update an admin without any password in source control, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` only in your local `backend/.env` (blank placeholders are in `backend/.env.example`), then run from `backend/`: `npm run seed:admin`. This is idempotent: it creates or updates the Firebase Auth user, sets the trusted `admin` and `role: admin` custom claims, and updates the user's Firestore profile while preserving existing data. The admin then signs in through the normal login screen and lands directly on `/admin`. Alternatively, for an already-registered UID, run `npm run admin:provision -- <firebase-uid>`.
 5. Protected backend endpoints are `GET /api/auth/me` and `PATCH /api/auth/profile`; both require `Authorization: Bearer <Firebase ID token>`. The mobile Axios client injects the token automatically. These routes are rate limited (60 requests/minute per client) and validated with Zod; role escalation through `PATCH /api/auth/profile` is rejected because roles are never accepted in the request body.
 6. Protected screens use Expo Router guards and role checks. Frontend guards improve UX only; the backend and Firestore Rules remain the real authorization boundary.
 7. **Phone OTP:** the installed Firebase JS SDK does not support native phone authentication in Expo Go. The OTP screen states this explicitly and no mock verification is performed. Native OTP would require `@react-native-firebase/auth`, `expo-dev-client`, configuration files, and a development build.
