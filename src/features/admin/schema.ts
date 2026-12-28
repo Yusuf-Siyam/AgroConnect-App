@@ -157,6 +157,85 @@ export const adminAnalyticsSchema = z
   })
   .strict();
 
+export const adminPaymentSchema = z
+  .object({
+    id: z.string(),
+    orderId: z.string(),
+    buyerId: z.string(),
+    sellerIds: z.array(z.string()),
+    provider: z.enum(['bkash', 'nagad']),
+    status: z.enum(['initiated', 'verification_pending', 'verified', 'failed', 'refunded']),
+    amount: z.number(),
+    deliveryFee: z.number(),
+    totalCharge: z.number(),
+    currency: z.literal('BDT'),
+    gatewayReference: z.string(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .passthrough();
+
+export const adminPaymentsSummarySchema = z
+  .object({
+    totalCount: z.number(),
+    verifiedCount: z.number(),
+    verifiedAmount: z.number(),
+    refundedCount: z.number(),
+    refundedAmount: z.number(),
+    failedCount: z.number(),
+  })
+  .strict();
+
+export const adminPaymentListSchema = z
+  .object({
+    items: z.array(adminPaymentSchema),
+    total: z.number(),
+    limit: z.number(),
+    offset: z.number(),
+    summary: adminPaymentsSummarySchema,
+  })
+  .strict();
+
+export const adminCommissionSchema = z
+  .object({
+    id: z.string(),
+    transporterId: z.string(),
+    orderId: z.string(),
+    jobId: z.string(),
+    deliveryFee: z.number(),
+    commission: z.number(),
+    netAmount: z.number(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .passthrough();
+
+export const adminCommissionTotalsSchema = z
+  .object({
+    deliveryFee: z.number(),
+    commission: z.number(),
+    netAmount: z.number(),
+  })
+  .strict();
+
+export const adminCommissionListSchema = z
+  .object({
+    items: z.array(adminCommissionSchema),
+    total: z.number(),
+    limit: z.number(),
+    offset: z.number(),
+    totals: adminCommissionTotalsSchema,
+  })
+  .strict();
+
+export const adminMaintenanceResultSchema = z
+  .object({
+    recomputed: z.number().optional(),
+    evaluated: z.number().optional(),
+    reputation: z.unknown().optional(),
+  })
+  .passthrough();
+
 export type AdminOverview = z.infer<typeof adminOverviewSchema>;
 export type AdminUser = z.infer<typeof userSchema>;
 export type AdminProduct = z.infer<typeof adminProductSchema>;
@@ -164,4 +243,11 @@ export type Report = z.infer<typeof reportSchema>;
 export type AdminOrder = z.infer<typeof adminOrderSchema>;
 export type AdminAnalytics = z.infer<typeof adminAnalyticsSchema>;
 export type AdminAuditLog = z.infer<typeof adminAuditSchema>;
+export type AdminPayment = z.infer<typeof adminPaymentSchema>;
+export type AdminPaymentsSummary = z.infer<typeof adminPaymentsSummarySchema>;
+export type AdminPaymentList = z.infer<typeof adminPaymentListSchema>;
+export type AdminCommission = z.infer<typeof adminCommissionSchema>;
+export type AdminCommissionTotals = z.infer<typeof adminCommissionTotalsSchema>;
+export type AdminCommissionList = z.infer<typeof adminCommissionListSchema>;
+export type AdminMaintenanceResult = z.infer<typeof adminMaintenanceResultSchema>;
 export type ListResult<T> = { items: T[]; total: number; limit: number; offset: number };

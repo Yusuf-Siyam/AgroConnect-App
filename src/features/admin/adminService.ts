@@ -5,9 +5,12 @@ import { assertApiConfigured, api, toApiError } from '@/services/api';
 import {
   adminAnalyticsSchema,
   adminAuditListSchema,
+  adminCommissionListSchema,
+  adminMaintenanceResultSchema,
   adminOrderListSchema,
   adminOrderSchema,
   adminOverviewSchema,
+  adminPaymentListSchema,
   adminProductListSchema,
   adminReportListSchema,
   adminUserListSchema,
@@ -17,8 +20,11 @@ import {
 import type {
   AdminAnalytics,
   AdminAuditLog,
+  AdminCommissionList,
+  AdminMaintenanceResult,
   AdminOrder,
   AdminOverview,
+  AdminPaymentList,
   AdminProduct,
   AdminUser,
   ListResult,
@@ -38,6 +44,9 @@ export type AdminProductParams = AdminListParams & {
 };
 export type AdminReportParams = AdminListParams & {
   status?: 'open' | 'in_review' | 'resolved' | 'dismissed';
+};
+export type AdminPaymentParams = AdminListParams & {
+  status?: 'initiated' | 'verification_pending' | 'verified' | 'failed' | 'refunded';
 };
 export type ReportDraft = {
   targetType: 'product' | 'order' | 'user' | 'delivery' | 'other';
@@ -138,6 +147,30 @@ export function getAdminAnalytics(): Promise<AdminAnalytics> {
 
 export function listAdminAuditLogs(params: AdminListParams): Promise<ListResult<AdminAuditLog>> {
   return request(adminAuditListSchema, 'get', '/api/admin/audit', { params: cleanParams(params) });
+}
+
+export function listAdminPayments(params: AdminPaymentParams): Promise<AdminPaymentList> {
+  return request(adminPaymentListSchema, 'get', '/api/admin/payments', {
+    params: cleanParams(params),
+  });
+}
+
+export function listAdminCommissions(params: AdminListParams): Promise<AdminCommissionList> {
+  return request(adminCommissionListSchema, 'get', '/api/admin/commissions', {
+    params: cleanParams(params),
+  });
+}
+
+export function recomputeAdminReputations(): Promise<AdminMaintenanceResult> {
+  return request(adminMaintenanceResultSchema, 'post', '/api/admin/reputation/recompute', {
+    body: {},
+  });
+}
+
+export function evaluateAdminGroupPurchases(): Promise<AdminMaintenanceResult> {
+  return request(adminMaintenanceResultSchema, 'post', '/api/admin/group-purchases/evaluate', {
+    body: {},
+  });
 }
 
 export function submitReport(draft: ReportDraft): Promise<Report> {

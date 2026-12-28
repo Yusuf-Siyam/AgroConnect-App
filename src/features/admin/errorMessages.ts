@@ -16,6 +16,7 @@ const apiErrorKeys: Record<string, TranslationKey> = {
   REPORT_ALREADY_CLOSED: 'admin.error.reportClosed',
   ADMIN_VERIFICATION_REQUIRED: 'admin.error.adminVerification',
   SELF_VERIFICATION_CHANGE: 'admin.error.selfVerification',
+  FARMER_NOT_FOUND: 'admin.error.farmerNotFound',
 };
 
 export function adminApiErrorKey(code: string | undefined): TranslationKey {

@@ -22,11 +22,13 @@ export default function AdminUsersScreen() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<(typeof ROLES)[number] | undefined>();
+  const [verified, setVerified] = useState<boolean | undefined>();
   const [pendingUnverify, setPendingUnverify] = useState<AdminUser | null>(null);
 
   const users = useQuery({
-    queryKey: ['admin', 'users', { search, role }],
-    queryFn: () => listAdminUsers({ search: search || undefined, role, limit: 100 }),
+    queryKey: ['admin', 'users', { search, role, verified }],
+    queryFn: () =>
+      listAdminUsers({ search: search || undefined, role, verified, limit: 100 }),
   });
 
   const verification = useMutation({
@@ -42,7 +44,12 @@ export default function AdminUsersScreen() {
   const actionError = verification.error as { code?: string } | null;
 
   return (
-    <AdminPage title={t('admin.users.title')} subtitle={t('admin.users.subtitle')}>
+    <AdminPage
+      title={t('admin.users.title')}
+      subtitle={t('admin.users.subtitle')}
+      onRefresh={() => void users.refetch()}
+      refreshing={users.isFetching && !users.isPending}
+    >
       <Card className="gap-4">
         <TextField
           label={t('admin.users.searchLabel')}
@@ -65,6 +72,23 @@ export default function AdminUsersScreen() {
               onPress={() => setRole(value)}
             />
           ))}
+        </View>
+        <View className="flex-row flex-wrap gap-2">
+          <Button
+            label={t('common.all')}
+            variant={verified === undefined ? 'primary' : 'outline'}
+            onPress={() => setVerified(undefined)}
+          />
+          <Button
+            label={t('admin.user.verified')}
+            variant={verified === true ? 'primary' : 'outline'}
+            onPress={() => setVerified(true)}
+          />
+          <Button
+            label={t('admin.user.unverified')}
+            variant={verified === false ? 'primary' : 'outline'}
+            onPress={() => setVerified(false)}
+          />
         </View>
       </Card>
 

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
+import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { Screen } from '@/components/common/Screen';
 import { DashboardHeader } from '@/components/navigation/DashboardHeader';
@@ -14,6 +15,8 @@ export const ADMIN_LINKS: readonly { href: string; labelKey: TranslationKey; det
   { href: '/admin/products', labelKey: 'admin.nav.products', detailKey: 'admin.nav.productsDetail' },
   { href: '/admin/reports', labelKey: 'admin.nav.reports', detailKey: 'admin.nav.reportsDetail' },
   { href: '/admin/orders', labelKey: 'admin.nav.orders', detailKey: 'admin.nav.ordersDetail' },
+  { href: '/admin/payments', labelKey: 'admin.nav.payments', detailKey: 'admin.nav.paymentsDetail' },
+  { href: '/admin/commissions', labelKey: 'admin.nav.commissions', detailKey: 'admin.nav.commissionsDetail' },
   { href: '/admin/analytics', labelKey: 'admin.nav.analytics', detailKey: 'admin.nav.analyticsDetail' },
   { href: '/admin/security', labelKey: 'admin.nav.security', detailKey: 'admin.nav.securityDetail' },
 ];
@@ -21,19 +24,34 @@ export const ADMIN_LINKS: readonly { href: string; labelKey: TranslationKey; det
 export function AdminPage({
   title,
   subtitle,
+  onRefresh,
+  refreshing,
   children,
 }: {
   title: string;
   subtitle?: string;
+  onRefresh?: () => void;
+  refreshing?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <Screen scroll>
       <DashboardHeader />
       <View className="mx-auto w-full max-w-6xl gap-6 px-4 py-6 sm:px-6">
-        <View className="gap-1.5">
-          <AppText variant="pageTitle">{title}</AppText>
-          {subtitle ? <AppText variant="subtitle">{subtitle}</AppText> : null}
+        <View className="flex-row flex-wrap items-start justify-between gap-3">
+          <View className="flex-1 gap-1.5">
+            <AppText variant="pageTitle">{title}</AppText>
+            {subtitle ? <AppText variant="subtitle">{subtitle}</AppText> : null}
+          </View>
+          {onRefresh ? (
+            <Button
+              label={t('common.refresh')}
+              variant="outline"
+              loading={refreshing}
+              onPress={onRefresh}
+            />
+          ) : null}
         </View>
         {children}
       </View>

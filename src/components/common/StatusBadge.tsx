@@ -9,6 +9,13 @@ const GROUP_STATUSES = ['open', 'successful', 'failed', 'cancelled'] as const;
 const PRODUCT_STATUSES = ['draft', 'active', 'out_of_stock'] as const;
 const MODERATION_STATUSES = ['pending', 'approved', 'hidden', 'rejected'] as const;
 const REPORT_STATUSES = ['open', 'in_review', 'resolved', 'dismissed'] as const;
+const PAYMENT_STATUSES = [
+  'initiated',
+  'verification_pending',
+  'verified',
+  'failed',
+  'refunded',
+] as const;
 
 /** Localized status chip; raw enum values are never rendered. */
 export function StatusBadge({
@@ -16,7 +23,7 @@ export function StatusBadge({
   kind = 'order',
 }: {
   status: string;
-  kind?: 'order' | 'group' | 'product' | 'verification' | 'moderation' | 'report';
+  kind?: 'order' | 'group' | 'product' | 'verification' | 'moderation' | 'report' | 'payment';
 }) {
   const { t } = useTranslation();
   const allowed =
@@ -30,21 +37,25 @@ export function StatusBadge({
             ? VERIFICATION_STATUSES
             : kind === 'moderation'
               ? MODERATION_STATUSES
-              : REPORT_STATUSES;
+              : kind === 'payment'
+                ? PAYMENT_STATUSES
+                : REPORT_STATUSES;
   const key = (
     kind === 'verification'
       ? `transporter.verification.${status}`
       : kind === 'moderation'
         ? `admin.moderation.${status}`
-        : `${kind}.status.${status}`
+        : kind === 'payment'
+          ? `admin.payment.status.${status}`
+          : `${kind}.status.${status}`
   ) as TranslationKey;
   const label = allowed.includes(status) ? t(key) : t('common.notAvailable');
   const tone =
     status === 'cancelled' || status === 'rejected' || status === 'failed'
       ? 'bg-danger-soft border border-danger/15 text-danger'
-      : status === 'delivered' || status === 'successful' || status === 'active' || status === 'approved'
+      : status === 'delivered' || status === 'successful' || status === 'active' || status === 'approved' || status === 'verified'
         ? 'bg-success-soft border border-primary/15 text-primary-dark'
-        : status === 'pending' || status === 'open' || status === 'shipped' || status === 'collected'
+        : status === 'pending' || status === 'open' || status === 'shipped' || status === 'collected' || status === 'initiated' || status === 'verification_pending'
           ? 'bg-warning-soft border border-warning/15 text-warning'
           : 'bg-surface-muted border border-line text-muted';
 
