@@ -87,6 +87,21 @@ function callbackEventRef(provider: PaymentProvider, gatewayReference: string) {
   return getFirebaseAdmin().firestore.collection('paymentGatewayEvents').doc(id);
 }
 
+/** Null-safe parser shared by admin monitoring without failing on malformed records. */
+export function parseStoredPayment(id: string, data: DocumentData): PaymentRecord | null {
+  const parsed = storedPaymentSchema.safeParse({ id, ...data });
+  if (!parsed.success) return null;
+  try {
+    return {
+      ...parsed.data,
+      createdAt: toIsoString(parsed.data.createdAt),
+      updatedAt: toIsoString(parsed.data.updatedAt),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function serializePayment(id: string, data: DocumentData): PaymentRecord {
   const raw = storedPaymentSchema.parse({ id, ...data });
   return {

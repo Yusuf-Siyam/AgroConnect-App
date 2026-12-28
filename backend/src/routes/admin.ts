@@ -8,13 +8,15 @@ import {
   getAdminAnalytics,
   getAdminOrder,
   getAdminOverview,
+  listAdminCommissions,
   listAdminOrders,
+  listAdminPayments,
   listAdminProducts,
   listAdminUsers,
   moderateProduct,
   setUserVerification,
 } from '../services/admin';
-import { listAdminAuditLogs } from '../services/adminAudit';
+import { listAdminAuditLogs, logAdminAction } from '../services/adminAudit';
 import { evaluateOpenGroupPurchases } from '../services/groupPurchase';
 import {
   listFarmerIds,
@@ -36,6 +38,7 @@ import {
   userVerificationSchema,
 } from '../validators/admin';
 import { orderIdParamSchema, orderQuerySchema } from '../validators/order';
+import { paymentHistoryQuerySchema } from '../validators/payments';
 import { emptyQuerySchema, validationMessage } from '../validators/validation';
 
 function firstValidationMessage(
@@ -185,6 +188,32 @@ export function createAdminRouter(): Router {
     }
   });
 
+  router.get('/payments', async (req, res, next) => {
+    const query = paymentHistoryQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      next(new HttpError(400, 'VALIDATION_ERROR', validationMessage(query.error)));
+      return;
+    }
+    try {
+      res.json(await listAdminPayments(query.data));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/commissions', async (req, res, next) => {
+    const query = adminAuditQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      next(new HttpError(400, 'VALIDATION_ERROR', validationMessage(query.error)));
+      return;
+    }
+    try {
+      res.json(await listAdminCommissions(query.data));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.get('/analytics', async (_req, res, next) => {
     try {
       res.json(await getAdminAnalytics());
@@ -224,10 +253,25 @@ export function createAdminRouter(): Router {
         if (!allowed.includes(body.data.farmerId)) {
           throw new HttpError(404, 'FARMER_NOT_FOUND', 'Farmer profile not found.');
         }
-        res.json({ recomputed: 1, reputation: await recomputeFarmerReputation(body.data.farmerId) });
+        const reputation = await recomputeFarmerReputation(body.data.farmerId);
+        await logAdminAction({
+          action: 'reputation.recompute',
+          targetType: 'user',
+          targetId: body.data.farmerId,
+          actorId: req.auth!.uid,
+        });
+        res.json({ recomputed: 1, reputation });
         return;
       }
-      res.json({ recomputed: await recomputeAllFarmerReputations() });
+      const recomputed = await recomputeAllFarmerReputations();
+      await logAdminAction({
+        action: 'reputation.recompute',
+        targetType: 'system',
+        targetId: 'all',
+        actorId: req.auth!.uid,
+        details: `recomputed: ${recomputed}`,
+      });
+      res.json({ recomputed });
     } catch (error) {
       next(error);
     }
@@ -245,7 +289,15 @@ export function createAdminRouter(): Router {
       return;
     }
     try {
-      res.json(await evaluateOpenGroupPurchases());
+      const result = await evaluateOpenGroupPurchases();
+      await logAdminAction({
+        action: 'groupPurchase.evaluate',
+        targetType: 'system',
+        targetId: 'open',
+        actorId: req.auth!.uid,
+        details: `evaluated: ${result.evaluated}`,
+      });
+      res.json(result);
     } catch (error) {
       next(error);
     }

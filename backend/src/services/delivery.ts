@@ -574,6 +574,41 @@ function serializeEarnings(id: string, data: FirebaseFirestore.DocumentData): Ea
   };
 }
 
+/** Null-safe earnings parser for admin commission monitoring. */
+export function parseStoredEarnings(
+  id: string,
+  data: FirebaseFirestore.DocumentData,
+): EarningsRecord | null {
+  if (
+    typeof data.transporterId !== 'string' ||
+    typeof data.orderId !== 'string' ||
+    typeof data.jobId !== 'string' ||
+    typeof data.deliveryFee !== 'number' ||
+    typeof data.commission !== 'number' ||
+    typeof data.netAmount !== 'number' ||
+    !Number.isFinite(data.deliveryFee) ||
+    !Number.isFinite(data.commission) ||
+    !Number.isFinite(data.netAmount)
+  ) {
+    return null;
+  }
+  try {
+    return {
+      id,
+      transporterId: data.transporterId,
+      orderId: data.orderId,
+      jobId: data.jobId,
+      deliveryFee: data.deliveryFee,
+      commission: data.commission,
+      netAmount: data.netAmount,
+      createdAt: toIsoString(data.createdAt),
+      updatedAt: toIsoString(data.updatedAt),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function getEarningsSummary(transporterId: string): Promise<EarningsSummary> {
   const snapshot = await earningsCollection().where('transporterId', '==', transporterId).get();
   const records = snapshot.docs.map((doc) => serializeEarnings(doc.id, doc.data()));

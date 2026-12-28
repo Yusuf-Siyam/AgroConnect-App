@@ -13,16 +13,22 @@ import type {
 } from '../types/admin';
 import type { AnalyticsPeriod } from '../types/analytics';
 import type { Role } from '../types/auth';
+import type { EarningsRecord } from '../types/delivery';
 import type { OrderListResponse } from '../types/order';
 import { ORDER_STATUSES, type OrderStatus } from '../types/order';
+import type { PaymentRecord } from '../types/payments';
 import type {
+  AdminAuditQuery,
   AdminProductQuery,
   AdminUserQuery,
   ProductModerationInput,
 } from '../validators/admin';
 import type { OrderQuery } from '../validators/order';
+import type { PaymentHistoryQuery } from '../validators/payments';
 import { writeAdminAudit } from './adminAudit';
+import { parseStoredEarnings } from './delivery';
 import { getOrder, serializeOrder } from './order';
+import { parseStoredPayment } from './payments';
 import { parseStoredProduct } from './product';
 import { reportStatusCounts, countOpenReports } from './reports';
 import { parseStoredProfile } from './userProfile';
@@ -37,17 +43,6 @@ const storedModerationSchema = z.object({
   createdAt: z.unknown(),
   updatedAt: z.unknown(),
 });
-
-const storedPaymentSchema = z
-  .object({
-    orderId: z.string().min(1),
-    sellerId: z.string().min(1),
-    amount: z.number().finite().nonnegative(),
-    status: z.string().trim().min(1),
-  })
-  .passthrough();
-
-const PAID_PAYMENT_STATUSES = new Set(['completed', 'succeeded', 'paid', 'captured', 'success']);
 
 type TimestampLike = { toDate?: () => Date };
 
@@ -104,6 +99,11 @@ function ordersCollection() {
 function paymentsCollection() {
   const { firestore } = getFirebaseAdmin();
   return firestore.collection('payments');
+}
+
+function earningsCollection() {
+  const { firestore } = getFirebaseAdmin();
+  return firestore.collection('earnings');
 }
 
 function serializeAdminUser(data: unknown): AdminUser {
@@ -364,13 +364,12 @@ export async function getAdminAnalytics(): Promise<AdminAnalyticsSummary> {
 
   const paidAmountByOrder = new Map<string, number>();
   for (const document of paymentSnapshot.docs) {
-    const payment = storedPaymentSchema.safeParse(document.data());
-    if (!payment.success) continue;
-    if (!orderIds.has(payment.data.orderId)) continue;
-    if (!PAID_PAYMENT_STATUSES.has(payment.data.status.toLowerCase())) continue;
+    const payment = parseStoredPayment(document.id, document.data());
+    if (!payment || !orderIds.has(payment.orderId)) continue;
+    if (payment.status !== 'verified') continue;
     paidAmountByOrder.set(
-      payment.data.orderId,
-      (paidAmountByOrder.get(payment.data.orderId) ?? 0) + payment.data.amount,
+      payment.orderId,
+      (paidAmountByOrder.get(payment.orderId) ?? 0) + payment.amount,
     );
   }
   const revenue = [...paidAmountByOrder.values()].reduce((total, amount) => total + amount, 0);
@@ -419,5 +418,103 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     openReports,
     hiddenProducts,
     generatedAt: new Date().toISOString(),
+  };
+}
+
+export type AdminPaymentsSummary = {
+  totalCount: number;
+  verifiedCount: number;
+  verifiedAmount: number;
+  refundedCount: number;
+  refundedAmount: number;
+  failedCount: number;
+};
+
+/** Single unfiltered payments read; status filter, sorting and pagination in memory. */
+export async function listAdminPayments(query: PaymentHistoryQuery): Promise<{
+  items: PaymentRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  summary: AdminPaymentsSummary;
+}> {
+  const snapshot = await paymentsCollection().get();
+  const payments = snapshot.docs
+    .map((document) => parseStoredPayment(document.id, document.data()))
+    .filter((payment): payment is PaymentRecord => payment !== null)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+
+  const summary: AdminPaymentsSummary = payments.reduce(
+    (acc, payment) => {
+      acc.totalCount += 1;
+      if (payment.status === 'verified') {
+        acc.verifiedCount += 1;
+        acc.verifiedAmount += payment.totalCharge;
+      } else if (payment.status === 'refunded') {
+        acc.refundedCount += 1;
+        acc.refundedAmount += payment.totalCharge;
+      } else if (payment.status === 'failed') {
+        acc.failedCount += 1;
+      }
+      return acc;
+    },
+    {
+      totalCount: 0,
+      verifiedCount: 0,
+      verifiedAmount: 0,
+      refundedCount: 0,
+      refundedAmount: 0,
+      failedCount: 0,
+    },
+  );
+
+  const items = payments.filter((payment) =>
+    query.status ? payment.status === query.status : true,
+  );
+
+  return {
+    items: items.slice(query.offset, query.offset + query.limit),
+    total: items.length,
+    limit: query.limit,
+    offset: query.offset,
+    summary,
+  };
+}
+
+export type AdminCommissionsTotals = {
+  deliveryFee: number;
+  commission: number;
+  netAmount: number;
+};
+
+/** Single unfiltered earnings read; sorting and pagination stay bounded in memory. */
+export async function listAdminCommissions(query: AdminAuditQuery): Promise<{
+  items: EarningsRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  totals: AdminCommissionsTotals;
+}> {
+  const snapshot = await earningsCollection().get();
+  const records = snapshot.docs
+    .map((document) => parseStoredEarnings(document.id, document.data()))
+    .filter((record): record is EarningsRecord => record !== null)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+
+  const totals = records.reduce<AdminCommissionsTotals>(
+    (acc, record) => ({
+      deliveryFee: acc.deliveryFee + record.deliveryFee,
+      commission: acc.commission + record.commission,
+      netAmount: acc.netAmount + record.netAmount,
+    }),
+    { deliveryFee: 0, commission: 0, netAmount: 0 },
+  );
+
+  return {
+    items: records.slice(query.offset, query.offset + query.limit),
+    total: records.length,
+    limit: query.limit,
+    offset: query.offset,
+    totals,
   };
 }

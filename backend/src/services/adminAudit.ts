@@ -61,7 +61,9 @@ export function writeAdminAudit(transaction: Transaction, input: AdminAuditInput
 /** Used only by non-transactional maintenance paths. */
 export async function logAdminAction(input: AdminAuditInput): Promise<void> {
   const { firestore } = getFirebaseAdmin();
-  await firestore.collection('adminAuditLogs').add({
+  const reference = firestore.collection('adminAuditLogs').doc();
+  await reference.set({
+    id: reference.id,
     ...input,
     details: input.details ?? null,
     createdAt: FieldValue.serverTimestamp(),
