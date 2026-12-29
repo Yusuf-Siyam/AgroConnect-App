@@ -21,16 +21,21 @@ import { getFarmerReputation } from './reputation';
 
 type TimestampLike = { toDate?: () => Date };
 
+const optionalStoredString = z
+  .string()
+  .nullish()
+  .transform((value) => value || undefined);
+
 const storedBatchSchema = z.object({
   id: z.string().min(1),
   code: z.string().min(16),
   productId: z.string().min(1),
   farmerId: z.string().min(1),
-  harvestRecordId: z.string().optional(),
+  harvestRecordId: optionalStoredString,
   quantity: z.number(),
   unit: z.enum(['kg', 'gram', 'mon', 'ton']),
   producedAt: z.string(),
-  expiresAt: z.string().optional(),
+  expiresAt: optionalStoredString,
   status: z.enum(['active', 'inactive']),
   createdAt: z.unknown(),
   updatedAt: z.unknown(),
@@ -130,18 +135,37 @@ export async function listProductBatches(
   farmerId: string,
   query: ProductBatchListQuery,
 ): Promise<ProductBatchListResponse> {
-  const snapshot = await collection()
-    .where('farmerId', '==', farmerId)
-    .orderBy('createdAt', 'desc')
-    .get();
+  // Single-field equality only: avoids relying on a composite Firestore index
+  // (farmerId + createdAt) that may be pending on real Firebase.
+  let snapshot;
+  try {
+    snapshot = await collection().where('farmerId', '==', farmerId).get();
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      const failure = error as { code?: unknown; name?: unknown; message?: unknown };
+      console.warn('[product-batches] list query failed', {
+        code: typeof failure.code === 'string' || typeof failure.code === 'number' ? failure.code : undefined,
+        name: typeof failure.name === 'string' ? failure.name : undefined,
+        message: typeof failure.message === 'string' ? failure.message : undefined,
+      });
+    }
+    throw error;
+  }
 
   const batches = snapshot.docs
-    .map((document) => parseStored(document.data()))
+    .flatMap((document) => {
+      try {
+        return [parseStored(document.data())];
+      } catch {
+        return [];
+      }
+    })
     .filter((batch) => {
       if (query.status && batch.status !== query.status) return false;
       if (query.productId && batch.productId !== query.productId) return false;
       return true;
-    });
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
 
   return {
     items: batches.slice(query.offset, query.offset + query.limit),

@@ -6,19 +6,24 @@ import type { HarvestPayload, HarvestUpdatePayload } from './harvestSchemas';
 import { PRODUCT_UNITS } from './types';
 import type { HarvestRecord, HarvestRecordList, HarvestStatusUpdate } from './harvestTypes';
 
+const optionalString = z
+  .string()
+  .nullish()
+  .transform((value) => value || undefined);
+
 const harvestRecordSchema = z.object({
   id: z.string(),
   farmerId: z.string(),
   crop: z.string(),
-  productId: z.string().optional(),
-  plot: z.string().optional(),
+  productId: optionalString,
+  plot: optionalString,
   sowingDate: z.string(),
   expectedHarvestDate: z.string(),
-  actualHarvestDate: z.string().optional(),
+  actualHarvestDate: optionalString,
   expectedQuantity: z.number(),
   unit: z.enum(PRODUCT_UNITS),
   status: z.enum(['planned', 'growing', 'ready', 'harvested']),
-  notes: z.string().optional(),
+  notes: optionalString,
   createdAt: z.string(),
   updatedAt: z.string(),
 });

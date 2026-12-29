@@ -6,16 +6,21 @@ import type { ProductBatchPayload } from './productBatchSchemas';
 import { PRODUCT_BATCH_STATUSES, type ProductBatch, type ProductBatchList } from './productBatchTypes';
 import { PRODUCT_UNITS } from './types';
 
+const optionalString = z
+  .string()
+  .nullish()
+  .transform((value) => value || undefined);
+
 const productBatchSchema = z.object({
   id: z.string(),
   code: z.string(),
   productId: z.string(),
   farmerId: z.string(),
-  harvestRecordId: z.string().optional(),
+  harvestRecordId: optionalString,
   quantity: z.number(),
   unit: z.enum(PRODUCT_UNITS),
   producedAt: z.string(),
-  expiresAt: z.string().optional(),
+  expiresAt: optionalString,
   status: z.enum(PRODUCT_BATCH_STATUSES),
   createdAt: z.string(),
   updatedAt: z.string(),

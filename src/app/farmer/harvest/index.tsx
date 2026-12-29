@@ -50,6 +50,8 @@ export default function HarvestCalendarScreen() {
         limit: 100,
         offset: 0,
       }),
+    refetchOnWindowFocus: false,
+    retry: 1,
   });
 
   const invalidate = async () => {

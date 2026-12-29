@@ -17,6 +17,8 @@ export default function FarmerBatchesScreen() {
   const batches = useQuery({
     queryKey: ['farmer', 'product-batches'],
     queryFn: () => listProductBatches({ limit: 100, offset: 0 }),
+    refetchOnWindowFocus: false,
+    retry: 1,
   });
 
   const remove = useMutation({
