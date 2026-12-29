@@ -1007,6 +1007,7 @@ export const bn: Record<TranslationKey, string> = {
   'farmer.groups.create': 'গ্রুপ ক্রয় তৈরি করুন',
   'farmer.groups.selectProduct': 'পণ্য নির্বাচন করুন',
   'farmer.groups.productRequired': 'একটি পণ্য নির্বাচন করুন।',
+  'farmer.groups.noEligibleProducts': 'স্টকে থাকা সক্রিয় পণ্য এখনো নেই।',
   'farmer.groups.targetQuantity': 'লক্ষ্য পরিমাণ',
   'farmer.groups.quantityPerParticipant': 'প্রতি অংশগ্রহণকারীর পরিমাণ',
   'farmer.groups.discountPercent': 'ছাড় শতাংশ',

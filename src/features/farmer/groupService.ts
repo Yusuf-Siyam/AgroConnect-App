@@ -7,16 +7,19 @@ const groupSchema = z.object({
   creatorId: z.string(),
   farmerId: z.string(),
   productId: z.string(),
-  unit: z.string(),
+  unit: z.string().nullish().transform((value) => value || 'kg'),
   targetQuantity: z.number(),
   quantityPerParticipant: z.number(),
   discountPercent: z.number(),
   maxParticipants: z.number(),
-  deadline: z.string(),
+  deadline: z.string().nullish().transform((value) => value || ''),
   status: z.enum(['open', 'successful', 'failed', 'cancelled']),
-  participantCount: z.number(),
-  committedQuantity: z.number(),
-  failureReason: z.enum(['stock_unavailable']).optional(),
+  participantCount: z.number().nullish().transform((value) => value ?? 0),
+  committedQuantity: z.number().nullish().transform((value) => value ?? 0),
+  failureReason: z
+    .enum(['stock_unavailable'])
+    .nullish()
+    .transform((value) => value || undefined),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

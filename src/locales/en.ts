@@ -1005,6 +1005,7 @@ export const en = {
   'farmer.groups.create': 'Create group purchase',
   'farmer.groups.selectProduct': 'Select a product',
   'farmer.groups.productRequired': 'Select a product.',
+  'farmer.groups.noEligibleProducts': 'No active products with stock are available yet.',
   'farmer.groups.targetQuantity': 'Target quantity',
   'farmer.groups.quantityPerParticipant': 'Quantity per participant',
   'farmer.groups.discountPercent': 'Discount percent',

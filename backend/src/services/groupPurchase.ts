@@ -21,16 +21,19 @@ const groupSchema = z.object({
   creatorId: z.string().min(1),
   farmerId: z.string().min(1),
   productId: z.string().min(1),
-  unit: z.string().min(1),
+  unit: z.string().nullish().transform((value) => value || 'kg'),
   targetQuantity: z.number().int().positive(),
   quantityPerParticipant: z.number().int().positive(),
   discountPercent: z.number().int(),
   maxParticipants: z.number().int().positive(),
-  deadline: z.string(),
+  deadline: z.string().nullish().transform((value) => value || ''),
   status: z.enum(['open', 'successful', 'failed', 'cancelled']),
-  participantCount: z.number().int().min(0),
-  committedQuantity: z.number().int().min(0),
-  failureReason: z.enum(['stock_unavailable']).optional(),
+  participantCount: z.number().int().min(0).nullish().transform((value) => value ?? 0),
+  committedQuantity: z.number().int().min(0).nullish().transform((value) => value ?? 0),
+  failureReason: z
+    .enum(['stock_unavailable'])
+    .nullish()
+    .transform((value) => value || undefined),
   createdAt: z.unknown(),
   updatedAt: z.unknown(),
 });
@@ -248,18 +251,38 @@ export async function listGroupPurchases(
   query: GroupPurchaseQuery,
   scope: { creatorId?: string } = {},
 ): Promise<GroupPurchaseListResponse> {
-  const baseQuery = scope.creatorId
-    ? groups().where('creatorId', '==', scope.creatorId).orderBy('createdAt', 'desc')
-    : groups().orderBy('createdAt', 'desc');
-  const snap = await baseQuery.get();
+  // Single-field equality only: avoids relying on a composite Firestore index
+  // (creatorId + createdAt) that may be pending on real Firebase.
+  let snap;
+  try {
+    snap = await (scope.creatorId
+      ? groups().where('creatorId', '==', scope.creatorId)
+      : groups()).get();
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      const failure = error as { code?: unknown; name?: unknown; message?: unknown };
+      console.warn('[group-purchases] list query failed', {
+        code: typeof failure.code === 'string' || typeof failure.code === 'number' ? failure.code : undefined,
+        name: typeof failure.name === 'string' ? failure.name : undefined,
+        message: typeof failure.message === 'string' ? failure.message : undefined,
+      });
+    }
+    throw error;
+  }
+
   const evaluated = await Promise.all(
-    snap.docs.map(async (d) => {
-      const g = parseGroup(d.data());
-      const next = evaluateStatus(g);
-      return next !== g.status ? finalizeGroup(g.id) : g;
+    snap.docs.flatMap((d) => {
+      try {
+        const g = parseGroup(d.data());
+        const next = evaluateStatus(g);
+        return [next !== g.status ? finalizeGroup(g.id) : g];
+      } catch {
+        return [];
+      }
     }),
   );
-  const filtered = query.status ? evaluated.filter((g) => g.status === query.status) : evaluated;
+  const filtered = (query.status ? evaluated.filter((g) => g.status === query.status) : evaluated)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
   return {
     items: filtered.slice(query.offset, query.offset + query.limit),
     total: filtered.length,
