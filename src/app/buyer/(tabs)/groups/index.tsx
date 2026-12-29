@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Image, RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { AppText } from '@/components/common/AppText';
@@ -10,7 +10,6 @@ import { Skeleton } from '@/components/common/Skeleton';
 import { StateView } from '@/components/common/StateView';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { DashboardHeader } from '@/components/navigation/DashboardHeader';
-import { NavigationBackButton } from '@/components/navigation/NavigationBackButton';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { listGroupPurchases, type GroupPurchase, type GroupPurchaseList } from '@/features/buyer/groupService';
 import { getMarketplaceProduct } from '@/features/buyer/marketplaceService';
@@ -98,16 +97,16 @@ export default function BuyerGroupsScreen() {
   })();
 
   return (
-    <Screen>
+    <Screen contentClassName="flex-1 min-h-0">
       <DashboardHeader />
       <ScrollView
+        style={{ flex: 1, minHeight: 0 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(0, { refresh: true })} />}
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 96 }}
       >
         <View className="mx-auto w-full max-w-5xl gap-4 px-4 py-6 sm:px-6">
-          <View className="flex-row flex-wrap items-start justify-between gap-4">
+          <View className="flex-row flex-wrap items-center justify-between gap-4">
             <View className="min-w-[220px] flex-1 gap-1.5">
-              <NavigationBackButton fallbackHref="/buyer" />
               <AppText variant="pageTitle">{t('buyer.groups.title')}</AppText>
               <AppText variant="subtitle">{t('buyer.groups.subtitle')}</AppText>
             </View>
@@ -167,7 +166,7 @@ export default function BuyerGroupsScreen() {
             const groupPrice = typeof regular === 'number' ? Math.round(regular * (1 - item.discountPercent / 100) * 100) / 100 : undefined;
             const savings = typeof regular === 'number' && typeof groupPrice === 'number' ? Math.max(0, regular - groupPrice) : undefined;
             return (
-              <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={t('buyer.groups.viewAction')} onPress={() => router.push(`/buyer/groups/${item.id}` as never)}>
+              <View key={item.id}>
                 <Card className="gap-3">
                   <View className="flex-row gap-3">
                     {preview?.imageUrl ? (
@@ -208,7 +207,7 @@ export default function BuyerGroupsScreen() {
                   ) : null}
                   <Button label={t('buyer.groups.viewAction')} variant="outline" onPress={() => router.push(`/buyer/groups/${item.id}` as never)} />
                 </Card>
-              </Pressable>
+              </View>
             );
           })}
 
