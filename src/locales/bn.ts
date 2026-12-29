@@ -233,6 +233,7 @@ export const bn: Record<TranslationKey, string> = {
   'farmer.products.imageLimit': 'সর্বোচ্চ ৫টি ছবি, প্রতিটি ৫ MB। JPEG, PNG বা WebP।',
   'farmer.products.uploadStatusChecking': 'ছবি আপলোডের সেটিংস যাচাই করা হচ্ছে…',
   'farmer.products.uploadProgress': '{{total}} টির মধ্যে {{index}} নম্বর ছবি আপলোড হচ্ছে ({{percent}}%)',
+  'farmer.products.stagedUploadFailed': 'পণ্যটি সংরক্ষিত হয়েছে, তবে কিছু ছবি আপলোড করা যায়নি। এখানে আবার চেষ্টা করুন।',
   'farmer.products.saveAction': 'পণ্য সংরক্ষণ',
   'farmer.products.saved': 'পণ্য সংরক্ষিত হয়েছে।',
   'farmer.products.deleted': 'পণ্য মুছে ফেলা হয়েছে।',

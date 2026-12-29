@@ -9,7 +9,7 @@ import { getProduct } from '@/features/farmer/productService';
 import { useTranslation } from '@/i18n';
 
 export default function EditProductScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, uploadError } = useLocalSearchParams<{ id: string; uploadError?: string }>();
   const { t } = useTranslation();
   const product = useQuery({
     queryKey: ['farmer', 'product', id],
@@ -37,5 +37,10 @@ export default function EditProductScreen() {
     );
   }
 
-  return <ProductForm product={product.data} />;
+  return (
+    <ProductForm
+      product={product.data}
+      uploadErrorMessage={uploadError === '1' ? t('farmer.products.stagedUploadFailed') : undefined}
+    />
+  );
 }

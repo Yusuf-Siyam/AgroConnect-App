@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Image, Pressable, View } from 'react-native';
@@ -19,8 +20,12 @@ import {
   type SuggestionItem,
 } from '@/constants/agroSuggestions';
 import { farmerApiErrorKey, validationKey } from '@/features/farmer/errorMessages';
-import { createUuid } from '@/features/farmer/id';
-import { pickAndUploadProductImages, type UploadProgress } from '@/features/farmer/imageUpload';
+import {
+  pickProductImages,
+  uploadStagedProductImages,
+  type StagedProductImage,
+  type UploadProgress,
+} from '@/features/farmer/imageUpload';
 import { PRODUCT_CATEGORIES } from '@/features/farmer/productOptions';
 import { uploadStatusState } from '@/features/farmer/uploadStatus';
 import {
@@ -55,13 +60,19 @@ const emptyValues: ProductFormValues = {
   status: 'draft',
 };
 
-export function ProductForm({ product }: { product?: Product }) {
+export function ProductForm({
+  product,
+  uploadErrorMessage,
+}: {
+  product?: Product;
+  uploadErrorMessage?: string;
+}) {
   const { t } = useTranslation();
   const { profile } = useAuth();
   const { goBack } = useBackNavigation({ fallbackHref: '/farmer/products' });
   const queryClient = useQueryClient();
-  const [productId] = useState(() => product?.id ?? createUuid());
   const [images, setImages] = useState<string[]>(product?.images ?? []);
+  const [stagedImages, setStagedImages] = useState<StagedProductImage[]>([]);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<TranslationKey | null>(null);
@@ -81,13 +92,56 @@ export function ProductForm({ product }: { product?: Product }) {
   const { control, handleSubmit, formState } = form;
 
   const save = useMutation({
-    mutationFn: async (values: ProductFormValues) => {
-      const payload = toProductPayload(values, images, product ? undefined : productId);
-      return product ? updateProduct(product.id, payload) : createProduct(payload);
+    mutationFn: async (
+      values: ProductFormValues,
+    ): Promise<{ product: Product; uploadFailed: boolean }> => {
+      if (product) {
+        const updated = await updateProduct(product.id, toProductPayload(values, images));
+        return { product: updated, uploadFailed: false };
+      }
+
+      // A new product has no saved ID yet, so create it first and only then
+      // sign/uploads staged images against that real product ID.
+      const publishAfterUpload = values.status === 'active' && stagedImages.length > 0;
+      const created = await createProduct(
+        toProductPayload(publishAfterUpload ? { ...values, status: 'draft' } : values, []),
+      );
+      if (!stagedImages.length) return { product: created, uploadFailed: false };
+
+      setUploadProgress({ progress: 0, total: stagedImages.length, index: 1 });
+      const { urls, failed } = await uploadStagedProductImages(
+        created.id,
+        stagedImages,
+        setUploadProgress,
+      );
+      setUploadProgress(null);
+
+      const uploadFailed = failed > 0;
+      const finalImages = [...created.images, ...urls].slice(0, MAX_IMAGES);
+      const finalValues = uploadFailed ? { ...values, status: 'draft' as const } : values;
+      let saved = created;
+      let updateFailed = false;
+      if (finalImages.length > 0 || uploadFailed) {
+        try {
+          saved = await updateProduct(created.id, toProductPayload(finalValues, finalImages));
+        } catch {
+          // The created product remains available on the edit screen for retry.
+          updateFailed = true;
+        }
+      }
+      return { product: saved, uploadFailed: uploadFailed || updateFailed };
     },
-    onSuccess: async () => {
+    onSuccess: async ({ product: saved, uploadFailed }) => {
       await queryClient.invalidateQueries({ queryKey: ['farmer', 'products'] });
       await queryClient.invalidateQueries({ queryKey: ['farmer', 'product-stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['farmer', 'product', saved.id] });
+      if (uploadFailed) {
+        router.replace({
+          pathname: '/farmer/products/[id]',
+          params: { id: saved.id, uploadError: '1' },
+        } as unknown as Href);
+        return;
+      }
       goBack();
     },
   });
@@ -113,15 +167,26 @@ export function ProductForm({ product }: { product?: Product }) {
       setUploadError(t(farmerApiErrorKey(uploadErrorCode)));
       return;
     }
-    const remaining = MAX_IMAGES - images.length;
+    const selectedCount = product ? images.length : stagedImages.length;
+    const remaining = MAX_IMAGES - selectedCount;
     if (remaining <= 0) {
       setUploadError(t('farmer.products.imageLimit'));
       return;
     }
     setUploadError(null);
     try {
-      const urls = await pickAndUploadProductImages(profile.uid, productId, remaining, setUploadProgress);
-      setImages((current) => [...current, ...urls].slice(0, MAX_IMAGES));
+      const staged = await pickProductImages(remaining);
+      if (!staged.length) return;
+      if (product) {
+        const { urls } = await uploadStagedProductImages(
+          product.id,
+          staged,
+          setUploadProgress,
+        );
+        setImages((current) => [...current, ...urls].slice(0, MAX_IMAGES));
+      } else {
+        setStagedImages((current) => [...current, ...staged].slice(0, MAX_IMAGES));
+      }
     } catch (error) {
       setUploadError(resolveUploadError(error));
     } finally {
@@ -285,13 +350,21 @@ export function ProductForm({ product }: { product?: Product }) {
           <AppText className="font-semibold">{t('farmer.products.imageInfo')}</AppText>
           <AppText variant="caption">{t('farmer.products.imageLimit')}</AppText>
           <View className="flex-row flex-wrap gap-3">
-            {images.map((uri, index) => (
+            {(product ? images : stagedImages.map((item) => item.uri)).map((uri, index) => (
               <View key={`${uri}-${index}`} className="items-center gap-1">
                 <Image source={{ uri }} className="h-20 w-20 rounded-xl bg-canvas" />
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t('common.remove')}
-                  onPress={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                  onPress={() => {
+                    if (product) {
+                      setImages((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                    } else {
+                      setStagedImages((current) =>
+                        current.filter((_, itemIndex) => itemIndex !== index),
+                      );
+                    }
+                  }}
                   className="min-h-11 justify-center px-2"
                 >
                   <AppText variant="caption" className="text-danger">{t('common.remove')}</AppText>
@@ -309,11 +382,16 @@ export function ProductForm({ product }: { product?: Product }) {
             </AppText>
           ) : null}
           {uploadError ? <AppText variant="error">{uploadError}</AppText> : null}
+          {uploadErrorMessage ? <AppText variant="error">{uploadErrorMessage}</AppText> : null}
           <Button
             label={t('farmer.products.addImages')}
             variant="outline"
             loading={!!uploadProgress}
-            disabled={!uploadsEnabled || images.length >= MAX_IMAGES || !!uploadProgress}
+            disabled={
+              !uploadsEnabled ||
+              (product ? images.length : stagedImages.length) >= MAX_IMAGES ||
+              !!uploadProgress
+            }
             onPress={() => void pickImages()}
           />
           {uploadState === 'loading' ? (
@@ -343,16 +421,16 @@ export function ProductForm({ product }: { product?: Product }) {
               label={t('farmer.products.saveDraft')}
               variant="outline"
               onPress={() => void submitWithStatus('draft')}
-              loading={formState.isSubmitting || save.isPending}
-              disabled={formState.isSubmitting || save.isPending}
+              loading={formState.isSubmitting || save.isPending || !!uploadProgress}
+              disabled={formState.isSubmitting || save.isPending || !!uploadProgress}
             />
           </View>
           <View className="flex-1">
             <Button
               label={t('farmer.products.publish')}
               onPress={() => void submitWithStatus('active')}
-              loading={formState.isSubmitting || save.isPending}
-              disabled={formState.isSubmitting || save.isPending}
+              loading={formState.isSubmitting || save.isPending || !!uploadProgress}
+              disabled={formState.isSubmitting || save.isPending || !!uploadProgress}
             />
           </View>
         </View>

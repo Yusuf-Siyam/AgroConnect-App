@@ -231,6 +231,7 @@ export const en = {
   'farmer.products.imageLimit': 'Maximum 5 images, 5 MB each. JPEG, PNG or WebP.',
   'farmer.products.uploadStatusChecking': 'Checking image upload settings…',
   'farmer.products.uploadProgress': 'Uploading image {{index}} of {{total}} ({{percent}}%)',
+  'farmer.products.stagedUploadFailed': 'The product was saved, but some images could not be uploaded. Retry them here.',
   'farmer.products.saveAction': 'Save product',
   'farmer.products.saved': 'Product saved.',
   'farmer.products.deleted': 'Product deleted.',
