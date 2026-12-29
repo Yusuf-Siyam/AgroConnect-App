@@ -1038,6 +1038,7 @@ export const bn: Record<TranslationKey, string> = {
   'admin.nav.security': 'নিরাপত্তা নিরীক্ষা',
   'admin.nav.securityDetail': 'ব্যাকএন্ড-লিখিত প্রশাসনিক লগ পর্যালোচনা করুন।',
   'admin.overview.title': 'প্ল্যাটফর্ম সারাংশ',
+  'admin.overview.empty': 'এখনো কোনো প্ল্যাটফর্ম তথ্য পাওয়া যায়নি।',
   'admin.overview.users': 'ব্যবহারকারী',
   'admin.overview.products': 'পণ্য',
   'admin.overview.orders': 'অর্ডার',

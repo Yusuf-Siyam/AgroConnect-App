@@ -1036,6 +1036,7 @@ export const en = {
   'admin.nav.security': 'Security audit',
   'admin.nav.securityDetail': 'Review the backend-written administration log.',
   'admin.overview.title': 'Platform overview',
+  'admin.overview.empty': 'No platform data is available yet.',
   'admin.overview.users': 'Users',
   'admin.overview.products': 'Products',
   'admin.overview.orders': 'Orders',
