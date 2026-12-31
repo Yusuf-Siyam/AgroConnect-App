@@ -4,6 +4,7 @@ import { AppText } from '@/components/common/AppText';
 import { ORDER_STATUSES } from '@/features/orders/types';
 import { VERIFICATION_STATUSES } from '@/features/transporter/types';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { fontFamilies, statusColors, theme } from '@/theme';
 
 const GROUP_STATUSES = ['open', 'successful', 'failed', 'cancelled'] as const;
 const PRODUCT_STATUSES = ['draft', 'active', 'out_of_stock'] as const;
@@ -17,7 +18,44 @@ const PAYMENT_STATUSES = [
   'refunded',
 ] as const;
 
-/** Localized status chip; raw enum values are never rendered. */
+type Tone = { bg: string; dot: string; border: string };
+
+function toneFor(status: string): Tone {
+  // Status colours never change with role.
+  if (status === 'cancelled' || status === 'rejected' || status === 'failed' || status === 'hidden') {
+    return { bg: theme.colors.sindurTint, dot: statusColors.rejected, border: '#F2CFCB' };
+  }
+  if (
+    status === 'delivered' ||
+    status === 'successful' ||
+    status === 'active' ||
+    status === 'approved' ||
+    status === 'verified' ||
+    status === 'resolved'
+  ) {
+    return { bg: '#E3F1E9', dot: statusColors.done, border: '#CBE3D6' };
+  }
+  if (
+    status === 'shipped' ||
+    status === 'collected' ||
+    status === 'in_review'
+  ) {
+    return { bg: '#E0F0F6', dot: statusColors.inTransit, border: '#C6DFEA' };
+  }
+  if (
+    status === 'pending' ||
+    status === 'open' ||
+    status === 'initiated' ||
+    status === 'verification_pending' ||
+    status === 'draft' ||
+    status === 'out_of_stock'
+  ) {
+    return { bg: theme.colors.holudTint, dot: statusColors.pending, border: '#F4E2A8' };
+  }
+  return { bg: '#F0F2EF', dot: theme.colors.subtle, border: theme.colors.line };
+}
+
+/** Localized status chip: coloured dot + label on tinted background with neel text. Never colour alone. */
 export function StatusBadge({
   status,
   kind = 'order',
@@ -50,23 +88,21 @@ export function StatusBadge({
           : `${kind}.status.${status}`
   ) as TranslationKey;
   const label = allowed.includes(status) ? t(key) : t('common.notAvailable');
-  const tone =
-    status === 'cancelled' || status === 'rejected' || status === 'failed'
-      ? 'bg-danger-soft border border-danger/15 text-danger'
-      : status === 'delivered' || status === 'successful' || status === 'active' || status === 'approved' || status === 'verified'
-        ? 'bg-success-soft border border-primary/15 text-primary-dark'
-        : status === 'pending' || status === 'open' || status === 'shipped' || status === 'collected' || status === 'initiated' || status === 'verification_pending'
-          ? 'bg-warning-soft border border-warning/15 text-warning'
-          : 'bg-surface-muted border border-line text-muted';
+  const tone = toneFor(status);
 
   return (
     <View
       accessible
       accessibilityRole="text"
       accessibilityLabel={`${t('common.status')}: ${label}`}
-      className={`self-start rounded-full px-3 py-1.5 ${tone}`}
+      className="self-start flex-row items-center gap-2 rounded-full px-3 py-1.5"
+      style={{ backgroundColor: tone.bg, borderColor: tone.border, borderWidth: 1 }}
     >
-      <AppText variant="caption" className={`font-semibold ${tone.split(' ').pop() ?? 'text-muted'}`}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone.dot }} />
+      <AppText
+        variant="caption"
+        style={{ color: theme.colors.neel, fontFamily: fontFamilies.hind.semibold, fontSize: 13, lineHeight: 20 }}
+      >
         {label}
       </AppText>
     </View>

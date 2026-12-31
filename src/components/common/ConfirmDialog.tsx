@@ -1,11 +1,11 @@
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, View } from 'react-native';
 
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { AppText } from '@/components/common/AppText';
 import { useTranslation } from '@/i18n';
 
-/** Cross-platform replacement for native Alert on destructive actions. */
+/** Cross-platform confirmation dialog. No nested Pressables (web-safe). */
 export function ConfirmDialog({
   visible,
   title,
@@ -30,12 +30,7 @@ export function ConfirmDialog({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable
-        accessibilityRole="none"
-        accessibilityLabel={closeLabel}
-        onPress={loading ? undefined : onCancel}
-        className="flex-1 items-center justify-center bg-secondary/25 px-6"
-      >
+      <View className="flex-1 items-center justify-center bg-neel/25 px-6">
         <Card className="w-full max-w-md gap-5" accessibilityRole="alert">
           <View className="gap-2">
             <AppText variant="sectionTitle">{title}</AppText>
@@ -46,7 +41,7 @@ export function ConfirmDialog({
             <Button label={closeLabel} variant="outline" disabled={loading} onPress={onCancel} />
           </View>
         </Card>
-      </Pressable>
+      </View>
     </Modal>
   );
 }

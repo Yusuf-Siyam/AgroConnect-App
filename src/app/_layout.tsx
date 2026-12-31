@@ -1,5 +1,19 @@
 import '../../global.css';
 
+import { useEffect } from 'react';
+import {
+  AnekBangla_400Regular,
+  AnekBangla_500Medium,
+  AnekBangla_600SemiBold,
+  AnekBangla_700Bold,
+} from '@expo-google-fonts/anek-bangla';
+import {
+  HindSiliguri_400Regular,
+  HindSiliguri_500Medium,
+  HindSiliguri_600SemiBold,
+  HindSiliguri_700Bold,
+} from '@expo-google-fonts/hind-siliguri';
+import { useFonts } from 'expo-font';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -18,7 +32,7 @@ function AppNavigator() {
   const { status } = useAuth();
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F3F5F1' } }}>
       {/* /login is inside (auth); redirecting there when authenticated would loop. */}
       <Stack.Protected guard={status === 'unauthenticated'} redirectTo="/">
         <Stack.Screen name="(auth)" />
@@ -60,6 +74,29 @@ function RootContent() {
 }
 
 export default function RootLayout() {
+  // Load fonts but never block the app if they fail. A failed font load falls back to system fonts.
+  const [fontsLoaded, fontError] = useFonts({
+    AnekBangla_400Regular,
+    AnekBangla_500Medium,
+    AnekBangla_600SemiBold,
+    AnekBangla_700Bold,
+    HindSiliguri_400Regular,
+    HindSiliguri_500Medium,
+    HindSiliguri_600SemiBold,
+    HindSiliguri_700Bold,
+  });
+
+  useEffect(() => {
+    if (fontError) console.warn('Font load failed; using system fallback.', fontError);
+  }, [fontError]);
+
+  const fontsReady = fontsLoaded || !!fontError;
+
+  if (!fontsReady) {
+    // Brief wait for fonts; if they error we proceed immediately (handled above).
+    return null;
+  }
+
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={queryPersistenceOptions}>
       <AppLocaleProvider>

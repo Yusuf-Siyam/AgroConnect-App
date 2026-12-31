@@ -1,10 +1,11 @@
 import { View, type ViewProps } from 'react-native';
 
-export function Card({ className = '', children, ...props }: ViewProps) {
+export function Card({ className = '', style, children, ...props }: ViewProps) {
   return (
     <View
       {...props}
-      className={`rounded-2xl border border-line bg-surface p-5 shadow-card ${className}`}
+      className={`rounded-card border border-line bg-surface p-5 ${className}`}
+      style={style}
     >
       {children}
     </View>

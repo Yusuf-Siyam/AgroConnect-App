@@ -1,3 +1,24 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Nakshi Haat base: kapor canvas, neel text. */
+:root {
+  --color-neel: #17224D;
+  --color-kapor: #F3F5F1;
+  --color-surface: #FFFFFF;
+  --color-line: #DDE1D8;
+  --color-muted: #4A5375;
+  --color-subtle: #5F6785;
+  --color-holud: #F2B233;
+  --color-sindur: #B4302F;
+  /* default thread (farmer/signed-out) */
+  --thread: #126B47;
+  --thread-on-neel: #7FD6A8;
+  --thread-tint: #E3F1E9;
+}
+
+body {
+  background-color: var(--color-kapor);
+  color: var(--color-neel);
+}
