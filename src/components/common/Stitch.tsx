@@ -36,7 +36,7 @@ export function Stitch({
   const isHorizontal = orientation === 'horizontal';
   // Cap count to avoid perf issues in lists.
   const safeCount = Math.max(1, Math.min(count, 40));
-  const dashColor = color ?? 'var(--thread, #126B47)';
+  const dashColor = color ?? '#126B47';
 
   return (
     <View

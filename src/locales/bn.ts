@@ -29,6 +29,29 @@ export const bn: Record<TranslationKey, string> = {
   'common.increase': 'বাড়ান',
   'common.datePlaceholder': 'YYYY-MM-DD',
 
+  'nav.more': 'আরও',
+  'admin.nav.overview': 'সংক্ষিপ্ত বিবরণ',
+  'buyer.payment.testNotice': 'পরীক্ষা মোড, কোনো আসল টাকা কাটা হবে না।',
+
+  'season.summer': 'গ্রীষ্মকাল',
+  'season.rainy': 'বর্ষাকাল',
+  'season.autumn': 'শরৎকাল',
+  'season.lateAutumn': 'হেমন্তকাল',
+  'season.winter': 'শীতকাল',
+  'season.spring': 'বসন্তকাল',
+  'season.month.boishakh': 'বৈশাখ',
+  'season.month.joishtho': 'জ্যৈষ্ঠ',
+  'season.month.asharh': 'আষাঢ়',
+  'season.month.srabon': 'শ্রাবণ',
+  'season.month.bhadro': 'ভাদ্র',
+  'season.month.ashwin': 'আশ্বিন',
+  'season.month.kartik': 'কার্তিক',
+  'season.month.ogrohayon': 'অগ্রহায়ণ',
+  'season.month.poush': 'পৌষ',
+  'season.month.magh': 'মাঘ',
+  'season.month.falgun': 'ফাল্গুন',
+  'season.month.choitro': 'চৈত্র',
+
   'language.bangla': 'বাংলা',
   'language.english': 'English',
 
@@ -567,6 +590,9 @@ export const bn: Record<TranslationKey, string> = {
   'farmer.batches.shareError': 'ট্রেস কোড শেয়ার করা যায়নি।',
 
   'buyer.trace.title': 'পণ্য ট্রেস',
+  'buyer.trace.notFoundTitle': 'ব্যাচ পাওয়া যায়নি',
+  'buyer.trace.notFoundMessage': 'কোডটি পরীক্ষা করে আবার চেষ্টা করুন। শুধু বৈধ ব্যাচ কোড যাচাই করা যাবে।',
+  'buyer.trace.verifiedTitle': 'যাচাইকৃত ব্যাচ',
   'buyer.trace.subtitle': 'QR কোড স্ক্যান করুন বা ব্যাচ কোড লিখুন। কোনো অ্যাকাউন্টের তথ্য দেখানো হয় না।',
   'buyer.trace.codeLabel': 'ব্যাচ কোড',
   'buyer.trace.codePlaceholder': 'ব্যাচ কোড লিখুন',
@@ -583,6 +609,10 @@ export const bn: Record<TranslationKey, string> = {
   'buyer.trace.producedAt': 'উৎপাদন: {{value}}',
   'buyer.trace.harvestDate': 'ফসলের তারিখ: {{value}}',
   'buyer.trace.quantity': 'পরিমাণ: {{value}}',
+  'trace.stage.field': 'মাঠে ফসল তোলা',
+  'trace.stage.batch': 'ব্যাচ নথিভুক্ত',
+  'trace.stage.listed': 'বিক্রির জন্য তালিকাভুক্ত',
+  'trace.stage.buyer': 'ক্রেতা যাচাই',
 
   'error.farmerNotFound': 'কৃষকের প্রোফাইল পাওয়া যায়নি।',
 

@@ -138,8 +138,7 @@ export function AdminPage({
 }) {
   return (
     <Screen scroll>
-      {/* DashboardHeader is rendered once by RoleNavigator (src/app/admin/_layout.tsx). */}
-      <View className="mx-auto w-full max-w-6xl gap-6 px-4 py-6 pb-10 sm:px-6">
+      <View className="mx-auto w-full max-w-6xl gap-6 px-6 py-6 pb-10 lg:px-8">
         <View className="flex-row flex-wrap items-start justify-between gap-3">
           <View className="flex-1 gap-1.5">
             <AppText variant="pageTitle">{title}</AppText>

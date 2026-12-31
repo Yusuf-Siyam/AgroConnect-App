@@ -9,7 +9,6 @@ import { Screen } from '@/components/common/Screen';
 import { Skeleton } from '@/components/common/Skeleton';
 import { StateView } from '@/components/common/StateView';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { DashboardHeader } from '@/components/navigation/DashboardHeader';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { listGroupPurchases, type GroupPurchase, type GroupPurchaseList } from '@/features/buyer/groupService';
 import { getMarketplaceProduct } from '@/features/buyer/marketplaceService';
@@ -98,7 +97,6 @@ export default function BuyerGroupsScreen() {
 
   return (
     <Screen contentClassName="flex-1 min-h-0">
-      <DashboardHeader />
       <ScrollView
         style={{ flex: 1, minHeight: 0 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(0, { refresh: true })} />}

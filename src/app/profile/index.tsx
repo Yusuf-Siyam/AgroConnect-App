@@ -11,6 +11,7 @@ import { Card } from '@/components/common/Card';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { Screen } from '@/components/common/Screen';
 import { NavigationBackButton } from '@/components/navigation/NavigationBackButton';
+import { useAppShell } from '@/components/navigation/AppShellContext';
 import { StateView } from '@/components/common/StateView';
 import { TextField } from '@/components/common/TextField';
 import { BANGLADESH_DISTRICT_SUGGESTIONS } from '@/constants/agroSuggestions';
@@ -32,6 +33,7 @@ const roleKeys: Record<Role, TranslationKey> = {
 export default function ProfileScreen() {
   const { t, locale } = useTranslation();
   const { profile, updateProfile, logout } = useAuth();
+  const shell = useAppShell();
 
   const { control, handleSubmit, formState } = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -58,7 +60,7 @@ export default function ProfileScreen() {
   return (
     <Screen scroll>
       <View className="mx-auto w-full max-w-4xl gap-6 px-4 py-6 sm:px-6">
-        <NavigationBackButton />
+        {shell ? null : <NavigationBackButton />}
         <View className="gap-2">
           <AppText variant="pageTitle" className="text-secondary">
             {t('profile.title')}

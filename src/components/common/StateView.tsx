@@ -22,8 +22,8 @@ export function StateView({ state, title, message, onRetry }: StateViewProps) {
   if (state === 'loading') {
     return (
       <View className="items-center justify-center gap-3 py-12">
-        <View className="h-12 w-12 items-center justify-center rounded-full bg-[var(--thread-tint,#E3F1E9)]">
-          <ActivityIndicator color="var(--thread, #126B47)" />
+        <View className="h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: '#E3F1E9' }}>
+          <ActivityIndicator color={theme.colors.primary} />
         </View>
         <AppText variant="caption" className="text-center">
           {title ?? t('common.loading')}

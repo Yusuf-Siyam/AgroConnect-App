@@ -11,7 +11,6 @@ import { Skeleton } from '@/components/common/Skeleton';
 import { StateView } from '@/components/common/StateView';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Toast } from '@/components/common/Toast';
-import { DashboardHeader } from '@/components/navigation/DashboardHeader';
 import { NavigationBackButton } from '@/components/navigation/NavigationBackButton';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { getGroupPurchase, joinGroupPurchase, leaveGroupPurchase, type GroupPurchase } from '@/features/buyer/groupService';
@@ -185,7 +184,6 @@ export default function BuyerGroupDetailScreen() {
 
   return (
     <Screen>
-      <DashboardHeader />
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load({ refresh: true })} />} contentContainerStyle={{ paddingBottom: 32 }}>
         <View className="mx-auto w-full max-w-5xl gap-4 px-4 py-6 sm:px-6">
           <View className="flex-row flex-wrap items-start justify-between gap-4">

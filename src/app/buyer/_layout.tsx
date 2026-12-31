@@ -1,12 +1,15 @@
 import { Stack } from 'expo-router';
 
 import { RoleGuard } from '@/components/common/RoleGuard';
+import { AppShell } from '@/components/navigation/AppShell';
+import { buyerNav } from '@/components/navigation/navConfig';
 
-/** Buyer guard plus a host stack for tab and detail routes. */
 export default function BuyerLayout() {
   return (
     <RoleGuard role="buyer">
-      <Stack screenOptions={{ headerShown: false }} />
+      <AppShell config={buyerNav}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F3F5F1' } }} />
+      </AppShell>
     </RoleGuard>
   );
 }

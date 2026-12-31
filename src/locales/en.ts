@@ -27,6 +27,29 @@ export const en = {
   'common.increase': 'Increase',
   'common.datePlaceholder': 'YYYY-MM-DD',
 
+  'nav.more': 'More',
+  'admin.nav.overview': 'Overview',
+  'buyer.payment.testNotice': 'Test mode, no real money is charged.',
+
+  'season.summer': 'Summer',
+  'season.rainy': 'Rainy',
+  'season.autumn': 'Autumn',
+  'season.lateAutumn': 'Late autumn',
+  'season.winter': 'Winter',
+  'season.spring': 'Spring',
+  'season.month.boishakh': 'Boishakh',
+  'season.month.joishtho': 'Joishtho',
+  'season.month.asharh': 'Asharh',
+  'season.month.srabon': 'Srabon',
+  'season.month.bhadro': 'Bhadro',
+  'season.month.ashwin': 'Ashwin',
+  'season.month.kartik': 'Kartik',
+  'season.month.ogrohayon': 'Ogrohayon',
+  'season.month.poush': 'Poush',
+  'season.month.magh': 'Magh',
+  'season.month.falgun': 'Falgun',
+  'season.month.choitro': 'Choitro',
+
   'language.bangla': 'বাংলা',
   'language.english': 'English',
 
@@ -565,6 +588,9 @@ export const en = {
   'farmer.batches.shareError': 'Could not share the trace code.',
 
   'buyer.trace.title': 'Trace product',
+  'buyer.trace.notFoundTitle': 'Batch not found',
+  'buyer.trace.notFoundMessage': 'Check the code and try again. Only valid batch codes can be verified.',
+  'buyer.trace.verifiedTitle': 'Verified batch',
   'buyer.trace.subtitle': 'Scan a QR code or enter a batch code. No account details are shown.',
   'buyer.trace.codeLabel': 'Batch code',
   'buyer.trace.codePlaceholder': 'Enter batch code',
@@ -581,6 +607,10 @@ export const en = {
   'buyer.trace.producedAt': 'Produced: {{value}}',
   'buyer.trace.harvestDate': 'Harvest date: {{value}}',
   'buyer.trace.quantity': 'Quantity: {{value}}',
+  'trace.stage.field': 'Field harvest',
+  'trace.stage.batch': 'Batch recorded',
+  'trace.stage.listed': 'Listed for sale',
+  'trace.stage.buyer': 'Buyer verification',
 
   'error.farmerNotFound': 'Farmer profile not found.',
 
