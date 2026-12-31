@@ -962,6 +962,7 @@ export const en = {
   'buyer.deals.emptyTitle': 'No emergency deals',
   'buyer.deals.emptyMessage': 'Check back later for limited-time discounts.',
   'buyer.deals.discount': '{{value}}% off',
+  'buyer.deals.expired': 'Expired',
   'buyer.deals.expiresAt': 'Expires: {{date}}',
   'farmer.emergency.title': 'Emergency listings',
   'farmer.emergency.subtitle': 'Offer a limited-time discount on an active product',

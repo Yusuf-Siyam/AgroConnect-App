@@ -964,6 +964,7 @@ export const bn: Record<TranslationKey, string> = {
   'buyer.deals.emptyTitle': 'কোনো জরুরি ডিল নেই',
   'buyer.deals.emptyMessage': 'সীমিত সময়ের ছাড়ের জন্য পরে আবার দেখুন।',
   'buyer.deals.discount': '{{value}}% ছাড়',
+  'buyer.deals.expired': 'মেয়াদ শেষ',
   'buyer.deals.expiresAt': 'মেয়াদ শেষ: {{date}}',
   'farmer.emergency.title': 'জরুরি তালিকা',
   'farmer.emergency.subtitle': 'একটি সক্রিয় পণ্যে সীমিত সময়ের ছাড় দিন',
