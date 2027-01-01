@@ -1,22 +1,21 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
 
 import { BuyerPage } from '@/components/buyer/BuyerPage';
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
-import { Card } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { PriceTag } from '@/components/common/PriceTag';
 import { StateView } from '@/components/common/StateView';
+import { LotCard } from '@/components/product/LotCard';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { wishlistKeys } from '@/features/buyer/wishlistKeys';
 import { listWishlist, removeFromWishlist } from '@/features/buyer/wishlistService';
 import { useTranslation } from '@/i18n';
 
 export default function WishlistScreen() {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [removeId, setRemoveId] = useState<string | null>(null);
 
@@ -71,40 +70,23 @@ export default function WishlistScreen() {
               {t(buyerApiErrorKey((remove.error as { code?: string }).code))}
             </AppText>
           ) : null}
-          {items.map((item) => (
-            <Card key={item.id} className="gap-3">
-              <View className="h-32 items-center justify-center overflow-hidden rounded-xl bg-canvas">
-                {item.images[0] ? (
-                  <Image
-                    source={{ uri: item.images[0] }}
-                    className="h-full w-full"
-                    resizeMode="cover"
+          <View className="flex-row flex-wrap gap-3">
+            {items.map((item) => (
+              <LotCard
+                key={item.id}
+                product={item}
+                onPress={() => router.push({ pathname: '/buyer/product/[id]', params: { id: item.id } })}
+                action={
+                  <Button
+                    label={t('buyer.cart.removeAction')}
+                    variant="outline"
+                    loading={remove.isPending && remove.variables === item.id}
+                    onPress={() => setRemoveId(item.id)}
                   />
-                ) : (
-                  <AppText variant="caption">{t('common.noImage')}</AppText>
-                )}
-              </View>
-              <AppText className="font-semibold">
-                {locale === 'bn' ? item.name.bn : item.name.en}
-              </AppText>
-              <PriceTag amount={item.price} unit={item.unit} />
-              <View className="flex-row gap-2">
-                <Button
-                  label={t('common.details')}
-                  variant="outline"
-                  onPress={() =>
-                    router.push({ pathname: '/buyer/product/[id]', params: { id: item.id } })
-                  }
-                />
-                <Button
-                  label={t('buyer.cart.removeAction')}
-                  variant="danger"
-                  loading={remove.isPending && remove.variables === item.id}
-                  onPress={() => setRemoveId(item.id)}
-                />
-              </View>
-            </Card>
-          ))}
+                }
+              />
+            ))}
+          </View>
           {wishlist.hasNextPage ? (
             <Button
               label={t('common.loadMore')}

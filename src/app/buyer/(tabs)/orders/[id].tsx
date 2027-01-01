@@ -12,9 +12,9 @@ import { Card } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PriceTag } from '@/components/common/PriceTag';
 import { StateView } from '@/components/common/StateView';
-import { TextField } from '@/components/common/TextField';
-import { Timeline } from '@/components/common/Timeline';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { StitchTrack } from '@/components/common/StitchTrack';
+import { TextField } from '@/components/common/TextField';
 import { canStartTransporterChat } from '@/features/buyer/deliveryAccess';
 import { buyerFarmerChatTargetForOrder } from '@/features/buyer/orderChatAccess';
 import { cancelBuyerOrder, getBuyerOrder } from '@/features/buyer/orderService';
@@ -23,7 +23,32 @@ import { useBuyerDelivery } from '@/features/buyer/useBuyerDelivery';
 import { confirmTestPayment, initiatePayment, listMyPayments, refundPayment, type PaymentProvider } from '@/features/payments/paymentService';
 import * as Crypto from 'expo-crypto';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { statusColors, theme } from '@/theme';
 import { formatDateTime, formatMoney } from '@/utils/units';
+
+const ORDER_FLOW = ['pending', 'accepted', 'paid', 'shipped', 'delivered'] as const;
+
+function orderTrack(status: string) {
+  if (status === 'cancelled' || status === 'rejected') {
+    const failedIndex = status === 'rejected' ? 1 : 0;
+    return {
+      steps: ['pending', status === 'rejected' ? 'accepted' : 'cancelled'].map((s) => ({ key: s, label: s })),
+      index: failedIndex,
+      rejected: true,
+      color: statusColors.rejected,
+    };
+  }
+  const idx = ORDER_FLOW.indexOf(status as (typeof ORDER_FLOW)[number]);
+  const safeIdx = idx >= 0 ? idx : 0;
+  const color =
+    status === 'shipped' ? statusColors.inTransit : status === 'pending' ? statusColors.pending : statusColors.done;
+  return {
+    steps: ORDER_FLOW.map((s) => ({ key: s, label: s })),
+    index: safeIdx,
+    rejected: false,
+    color,
+  };
+}
 
 export default function BuyerOrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -134,26 +159,35 @@ export default function BuyerOrderDetailScreen() {
   const data = order.data;
   const canCancel = data.status === 'pending' || data.status === 'accepted';
   const farmerChatInput = buyerFarmerChatTargetForOrder(data.sellerIds);
+  const track = orderTrack(data.status);
+  const trackSteps = track.steps.map((s) => ({ key: s.key, label: t(`order.status.${s.key}` as TranslationKey) }));
 
   return (
     <BuyerPage title={t('buyer.orders.detailTitle')} subtitle={`#${data.id.slice(0, 8)}`}>
-      <Card className="gap-2">
+      <Card className="gap-3 p-5">
         <View className="flex-row items-center justify-between gap-3">
-          <AppText>{t('common.status')}</AppText>
+          <AppText variant="label">{t('common.status')}</AppText>
           <StatusBadge status={data.status} />
         </View>
+        <StitchTrack
+          steps={trackSteps}
+          currentIndex={track.index}
+          rejected={track.rejected}
+          color={track.color}
+          compact
+        />
         <AppText variant="caption">
           {formatDateTime(data.createdAt, locale) || t('common.notAvailable')}
         </AppText>
-        <AppText variant="label">
-          {t('common.price')}: {formatMoney(data.totalAmount, locale, t('common.currency'))}
+        <AppText style={{ fontFamily: 'AnekBangla_700Bold', fontSize: 24, lineHeight: 34, color: theme.colors.neel, fontVariant: ['tabular-nums'] }}>
+          {formatMoney(data.totalAmount, locale, t('common.currency'))}
         </AppText>
         <AppText variant="caption">
           {t('buyer.orders.farmer')}: {data.sellerIds[0]?.slice(0, 8) ?? t('common.notAvailable')}
         </AppText>
       </Card>
 
-      <Card className="gap-2">
+      <Card className="gap-2 p-5">
         <AppText variant="label">{t('buyer.checkout.deliveryAddress')}</AppText>
         <AppText>{data.deliveryAddress?.addressLine ?? t('common.notAvailable')}</AppText>
         <AppText variant="caption">
@@ -172,7 +206,7 @@ export default function BuyerOrderDetailScreen() {
         <StartChatButton input={{ type: 'buyer_transporter', orderId: data.id }} labelKey="chat.startTransporter" />
       ) : null}
 
-      <Card className="gap-3">
+      <Card className="gap-3 p-5">
         <AppText variant="label">{t('buyer.payment.title')}</AppText>
         <AppText variant="caption">{t('buyer.payment.subtitle')}</AppText>
         {paymentForOrder ? (
@@ -183,12 +217,26 @@ export default function BuyerOrderDetailScreen() {
           </View>
         ) : null}
         {data.status === 'accepted' && !paymentForOrder ? (
-          <View className="gap-2">
+          <View className="gap-3">
+            <View className="rounded-[10px] border px-3 py-2" style={{ backgroundColor: theme.colors.holudTint, borderColor: '#F4E2A8' }}>
+              <AppText style={{ fontFamily: 'HindSiliguri_500Medium', fontSize: 13, lineHeight: 20, color: theme.colors.neel }}>
+                {t('buyer.payment.testNotice')}
+              </AppText>
+            </View>
             <AppText variant="caption">{t('buyer.payment.provider')}</AppText>
-            <View className="flex-row gap-2">
-              {(['bkash', 'nagad'] as PaymentProvider[]).map((p) => (
-                <Button key={p} label={t(p === 'bkash' ? 'buyer.payment.providerBkash' : 'buyer.payment.providerNagad')} variant={provider === p ? 'primary' : 'outline'} onPress={() => setProvider(p)} />
-              ))}
+            <View className="flex-row flex-wrap gap-3">
+              {(['bkash', 'nagad'] as PaymentProvider[]).map((p) => {
+                const active = provider === p;
+                return (
+                  <View key={p} className="min-w-[140px] flex-1">
+                    <Button
+                      label={t(p === 'bkash' ? 'buyer.payment.providerBkash' : 'buyer.payment.providerNagad')}
+                      variant={active ? 'primary' : 'outline'}
+                      onPress={() => setProvider(p)}
+                    />
+                  </View>
+                );
+              })}
             </View>
             <Button label={t('buyer.payment.initiate')} onPress={() => startPayment.mutate()} loading={startPayment.isPending} />
           </View>
@@ -224,52 +272,56 @@ export default function BuyerOrderDetailScreen() {
         onCancel={() => setRefundOpen(false)}
       />
 
-      <AppText variant="subtitle">{t('farmer.orders.itemsTitle')}</AppText>
-      {data.items.map((item) => (
-        <Card key={`${item.productId}-${item.sellerId}`} className="gap-1">
-          <AppText className="font-semibold">
-            {locale === 'bn' ? item.name.bn ?? item.name.en ?? '' : item.name.en ?? item.name.bn ?? ''}
-          </AppText>
-          <AppText variant="caption">{t('common.quantityValue', { value: item.quantity })}</AppText>
-          <PriceTag amount={item.unitPrice} unit={item.unit} variant="caption" className="text-muted" />
-        </Card>
-      ))}
+      <Card className="gap-3 p-5">
+        <AppText variant="label">{t('farmer.orders.itemsTitle')}</AppText>
+        {data.items.map((item) => (
+          <View key={`${item.productId}-${item.sellerId}`} className="gap-1 border-b border-line pb-3 last:border-b-0 last:pb-0">
+            <AppText style={{ fontFamily: 'HindSiliguri_600SemiBold', fontSize: 15, lineHeight: 24, color: theme.colors.neel }}>
+              {locale === 'bn' ? item.name.bn ?? item.name.en ?? '' : item.name.en ?? item.name.bn ?? ''}
+            </AppText>
+            <AppText variant="caption">{t('common.quantityValue', { value: item.quantity })}</AppText>
+            <PriceTag amount={item.unitPrice} unit={item.unit} variant="caption" className="text-muted" />
+          </View>
+        ))}
+      </Card>
 
       {data.rejectionReason ? (
-        <Card>
+        <Card className="p-5">
           <AppText variant="label">{t('farmer.orders.rejectionReasonLabel')}</AppText>
           <AppText>{data.rejectionReason}</AppText>
         </Card>
       ) : null}
       {data.cancellationReason ? (
-        <Card>
+        <Card className="p-5">
           <AppText variant="label">{t('common.reason')}</AppText>
           <AppText>{data.cancellationReason}</AppText>
         </Card>
       ) : null}
 
-      <Card className="gap-2">
+      <Card className="gap-3 p-5">
         <AppText variant="label">{t('buyer.orders.historyTitle')}</AppText>
         {data.statusHistory.length === 0 ? (
           <AppText variant="caption">{t('buyer.orders.historyEmpty')}</AppText>
         ) : (
-          <Timeline
-            entries={data.statusHistory.map((event) => ({
-              id: event.id,
-              label: t('buyer.orders.historyEntry', {
-                from: event.from
-                  ? t(`order.status.${event.from}` as TranslationKey)
-                  : t('buyer.orders.historyStart'),
-                to: t(`order.status.${event.to}` as TranslationKey),
-                date: formatDateTime(event.createdAt, locale) || t('common.notAvailable'),
-              }),
-            }))}
-          />
+          <View className="gap-2">
+            {data.statusHistory.map((event) => (
+              <View key={event.id} className="flex-row items-start gap-3">
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: event.to === 'cancelled' || event.to === 'rejected' ? statusColors.rejected : event.to === 'delivered' ? statusColors.done : event.to === 'shipped' ? statusColors.inTransit : statusColors.pending, marginTop: 7 }} />
+                <AppText variant="caption" className="flex-1">
+                  {t('buyer.orders.historyEntry', {
+                    from: event.from ? t(`order.status.${event.from}` as TranslationKey) : t('buyer.orders.historyStart'),
+                    to: t(`order.status.${event.to}` as TranslationKey),
+                    date: formatDateTime(event.createdAt, locale) || t('common.notAvailable'),
+                  })}
+                </AppText>
+              </View>
+            ))}
+          </View>
         )}
       </Card>
 
       {canCancel ? (
-        <Card className="gap-3">
+        <Card className="gap-3 p-5">
           <AppText variant="label">{t('buyer.orders.cancelTitle')}</AppText>
           <AppText variant="caption">{t('buyer.orders.cancelHint')}</AppText>
           <TextField

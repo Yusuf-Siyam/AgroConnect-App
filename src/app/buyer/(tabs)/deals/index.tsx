@@ -1,24 +1,32 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Image, Pressable, View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 
 import { BuyerPage } from '@/components/buyer/BuyerPage';
-import { AppText } from '@/components/common/AppText';
-import { Card } from '@/components/common/Card';
-import { PriceTag } from '@/components/common/PriceTag';
+import { Skeleton } from '@/components/common/Skeleton';
 import { StateView } from '@/components/common/StateView';
+import { LotCard } from '@/components/product/LotCard';
 import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { listEmergencyDeals } from '@/features/buyer/emergencyService';
-import { useTranslation, type TranslationKey } from '@/i18n';
-import { formatDateTime, formatMoney } from '@/utils/units';
+import { useTranslation } from '@/i18n';
+import type { Product } from '@/features/farmer/types';
 
 export default function BuyerDealsScreen() {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const deals = useQuery({ queryKey: ['buyer', 'emergency-deals'], queryFn: listEmergencyDeals });
 
   return (
     <BuyerPage title={t('buyer.deals.title')} subtitle={t('buyer.deals.subtitle')}>
-      {deals.isPending ? <StateView state="loading" /> : null}
+      {deals.isPending ? (
+        <View className="flex-row flex-wrap gap-3">
+          <Skeleton height={280} width={isDesktop ? '23%' : '48%'} />
+          <Skeleton height={280} width={isDesktop ? '23%' : '48%'} />
+          <Skeleton height={280} width={isDesktop ? '23%' : '48%'} />
+          <Skeleton height={280} width={isDesktop ? '23%' : '48%'} />
+        </View>
+      ) : null}
       {deals.isError ? (
         <StateView
           state="error"
@@ -30,41 +38,43 @@ export default function BuyerDealsScreen() {
         <StateView state="empty" title={t('buyer.deals.emptyTitle')} message={t('buyer.deals.emptyMessage')} />
       ) : null}
 
-      <View className="gap-3">
-        {(deals.data ?? []).map((deal) => (
-          <Pressable
-            key={deal.id}
-            accessibilityRole="button"
-            accessibilityLabel={locale === 'bn' ? deal.productName.bn : deal.productName.en}
-            onPress={() => router.push({ pathname: '/buyer/product/[id]', params: { id: deal.productId } })}
-          >
-            <Card className="gap-2">
-              {deal.productImages[0] ? (
-                <Image source={{ uri: deal.productImages[0] }} className="h-36 w-full rounded-xl" resizeMode="cover" />
-              ) : null}
-              <AppText className="font-semibold">{locale === 'bn' ? deal.productName.bn : deal.productName.en}</AppText>
-              <AppText variant="caption">{deal.farmerDisplayName}{deal.district ? ` · ${deal.district}` : ''}</AppText>
-              <PriceTag
-                amount={deal.discountedPrice}
-                unit={deal.unit}
-                variant="label"
-                className="text-primary"
-              />
-              <AppText variant="caption">
-                {t('buyer.deals.discount', { value: deal.discountPercent })}
-              </AppText>
-              <AppText variant="caption" className="line-through">
-                {t('common.price')}: {formatMoney(deal.originalPrice, locale, t('common.currency'))} /{' '}
-                {t(`unit.${deal.unit}` as TranslationKey)}
-              </AppText>
-              <AppText variant="caption">
-                {t('buyer.deals.expiresAt', {
-                  date: formatDateTime(deal.expiresAt, locale) || t('common.notAvailable'),
-                })}
-              </AppText>
-            </Card>
-          </Pressable>
-        ))}
+      <View className="flex-row flex-wrap gap-3">
+        {(deals.data ?? []).map((deal) => {
+          const product: Product = {
+            id: deal.productId,
+            sellerId: deal.farmerId,
+            name: deal.productName,
+            category: 'other',
+            description: { bn: '', en: '' },
+            price: deal.originalPrice,
+            unit: deal.unit,
+            stock: deal.availableQty,
+            minOrderQty: 1,
+            lowStockThreshold: 0,
+            harvestDate: '',
+            status: 'active',
+            images: deal.productImages ?? [],
+            harvestInfo: { district: deal.district ?? '', variety: '' },
+            deleted: false,
+            emergency: {
+              id: deal.id,
+              discountPercent: deal.discountPercent,
+              discountedPrice: deal.discountedPrice,
+              expiresAt: deal.expiresAt,
+              availableQty: deal.availableQty,
+            },
+            createdAt: deal.createdAt,
+            updatedAt: deal.updatedAt,
+          };
+          return (
+            <LotCard
+              key={deal.id}
+              product={product}
+              onPress={() => router.push({ pathname: '/buyer/product/[id]', params: { id: deal.productId } })}
+              showEmergencyTimer
+            />
+          );
+        })}
       </View>
     </BuyerPage>
   );

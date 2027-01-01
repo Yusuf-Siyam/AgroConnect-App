@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { Image, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BuyerPage } from '@/components/buyer/BuyerPage';
 import { ReputationBadge } from '@/components/buyer/ReputationBadge';
@@ -10,7 +11,7 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { PriceTag } from '@/components/common/PriceTag';
+import { DealTimer } from '@/components/common/DealTimer';
 import { QuantityStepper } from '@/components/common/QuantityStepper';
 import { StateView } from '@/components/common/StateView';
 import { addToCart } from '@/features/buyer/cartService';
@@ -24,12 +25,26 @@ import {
 } from '@/features/buyer/wishlistService';
 import type { TranslationKey } from '@/i18n';
 import { useTranslation } from '@/i18n';
-import { formatDateTime } from '@/utils/units';
+import { cropBands, fontFamilies, theme } from '@/theme';
+import { formatDateTime, formatMoney, formatNumber } from '@/utils/units';
+
+function bandForCategory(category: string): string {
+  const c = category.toLowerCase();
+  if (/(grain|rice|wheat|corn|maize|paddy|dal|lentil)/.test(c)) return cropBands.grain;
+  if (/(vegetable|veg|potato|tomato|brinjal|eggplant|gourd|leaf|spinach)/.test(c)) return cropBands.vegetable;
+  if (/(fruit|mango|banana|jackfruit|guava|apple)/.test(c)) return cropBands.fruit;
+  if (/(spice|chili|pepper|turmeric|ginger|garlic|onion)/.test(c)) return cropBands.spice;
+  if (/(fish|shrimp|prawn)/.test(c)) return cropBands.fish;
+  return cropBands.other;
+}
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const [quantityInput, setQuantityInput] = useState('');
   const [actionMessage, setActionMessage] = useState<TranslationKey | null>(null);
   const [wishlistRemoveOpen, setWishlistRemoveOpen] = useState(false);
@@ -100,112 +115,162 @@ export default function ProductDetailScreen() {
     : item.minOrderQty;
   const saved = isWishlistSaved(wishlist.data, item.id);
   const actionError = cartMutation.error ?? wishlistMutation.error;
+  const band = bandForCategory(item.category);
+  const displayPrice = item.emergency?.discountedPrice ?? item.price;
+
+  const actionBar = (
+    <View
+      className="border-t border-line bg-surface/95 px-4 pt-3"
+      style={{ paddingBottom: isDesktop ? 12 : Math.max(insets.bottom, 10) + 84 }}
+    >
+      <View className="mx-auto w-full max-w-6xl gap-3">
+        <View className="flex-row flex-wrap items-center gap-3">
+          <View className="gap-1">
+            <QuantityStepper
+              value={quantity}
+              min={item.minOrderQty}
+              max={maxQuantity}
+              onChange={(next) => setQuantityInput(String(next))}
+              disabled={cartMutation.isPending}
+            />
+            <AppText variant="caption">
+              {t('common.minOrderQty')}: {formatNumber(item.minOrderQty, locale)}
+            </AppText>
+          </View>
+          <View className="min-w-[160px] flex-1">
+            <Button
+              label={t('buyer.product.addToCart')}
+              loading={cartMutation.isPending}
+              onPress={() => cartMutation.mutate({ productId: item.id, quantity })}
+            />
+          </View>
+          <View className="min-w-[160px] flex-1">
+            <Button
+              label={saved ? t('buyer.product.removeFromWishlist') : t('buyer.product.addToWishlist')}
+              variant="outline"
+              loading={wishlistMutation.isPending}
+              onPress={() =>
+                saved ? setWishlistRemoveOpen(true) : wishlistMutation.mutate({ productId: item.id, saved })
+              }
+            />
+          </View>
+        </View>
+        {actionError ? (
+          <AppText variant="error">
+            {t(buyerApiErrorKey((actionError as { code?: string }).code))}
+          </AppText>
+        ) : null}
+        {actionMessage ? <AppText>{t(actionMessage)}</AppText> : null}
+      </View>
+    </View>
+  );
 
   return (
-    <BuyerPage title={name} subtitle={t('buyer.product.title')}>
+    <BuyerPage title={name} subtitle={t('buyer.product.title')} footer={actionBar}>
       <View className="gap-5">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-3">
-            {item.images.length > 0 ? (
-              item.images.map((image) => (
-                <Image
-                  key={image}
-                  source={{ uri: image }}
-                  className="h-52 w-64 rounded-2xl bg-canvas"
-                  resizeMode="cover"
-                  accessibilityLabel={name}
-                />
-              ))
-            ) : (
-              <View className="h-52 w-64 items-center justify-center rounded-2xl border border-line bg-canvas">
-                <AppText variant="caption">{t('common.noImage')}</AppText>
-              </View>
-            )}
-          </View>
-        </ScrollView>
-
-        <Card className="gap-3">
-          <PriceTag amount={item.price} unit={item.unit} variant="title" className="text-primary" />
-          {item.emergency ? (
-            <View className="gap-1">
-              <AppText className="font-semibold text-amber-700">
-                {t('buyer.deals.discount', { value: item.emergency.discountPercent })}
-              </AppText>
-              <AppText variant="caption">
-                {t('buyer.deals.expiresAt', {
-                  date: formatDateTime(item.emergency.expiresAt, locale) || t('common.notAvailable'),
-                })}
-              </AppText>
+        <View className={isDesktop ? 'flex-row items-start gap-5' : 'gap-5'}>
+          <View className={isDesktop ? 'min-w-0 flex-1' : ''}>
+            <View className="overflow-hidden rounded-card border border-line bg-surface-muted">
+              {item.images.length > 0 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View className="flex-row">
+                    {item.images.map((image, index) => (
+                      <View key={image} style={{ width: isDesktop ? 520 : 320, height: isDesktop ? 420 : 300, borderRightWidth: index < item.images.length - 1 ? 1 : 0, borderRightColor: theme.colors.line }}>
+                        <Image
+                          source={{ uri: image }}
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="cover"
+                          accessibilityLabel={name}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+              ) : (
+                <View className="h-72 items-center justify-center">
+                  <AppText variant="caption">{t('common.noImage')}</AppText>
+                </View>
+              )}
+              <View style={{ height: 5, backgroundColor: band }} />
             </View>
-          ) : null}
-          <AppText variant="caption">{t('buyer.product.unitConversion')}</AppText>
-          <AppText>{t('buyer.product.stockCount', { count: item.stock })}</AppText>
-          <AppText variant="caption">{t('buyer.product.minOrder', { count: item.minOrderQty })}</AppText>
-          <AppText variant="caption">
-            {t('common.rating')}: {rating.average.toFixed(1)} ({rating.count})
-          </AppText>
-        </Card>
+          </View>
 
-        <Card className="gap-2">
-          <AppText variant="label">{t('common.description')}</AppText>
-          <AppText>{description}</AppText>
-        </Card>
+          <View className={isDesktop ? 'w-[420px] gap-4' : 'gap-4'}>
+            <Card className="gap-4 p-5">
+              <View className="gap-2">
+                <View className="self-start rounded-full px-2.5 py-1" style={{ backgroundColor: '#F0F2EF' }}>
+                  <AppText style={{ fontFamily: fontFamilies.hind.medium, fontSize: 12, lineHeight: 18, color: theme.colors.muted }}>
+                    {t(`category.${item.category}` as TranslationKey)}
+                  </AppText>
+                </View>
+                <AppText style={{ fontFamily: fontFamilies.anek.bold, fontSize: 34, lineHeight: 46, color: theme.colors.neel, fontVariant: ['tabular-nums'] }}>
+                  {formatMoney(displayPrice, locale, t('common.currency'))}
+                  <AppText style={{ fontFamily: fontFamilies.hind.regular, fontSize: 15, lineHeight: 24, color: theme.colors.subtle }}>
+                    {' '}/ {t(`unit.${item.unit}` as TranslationKey)}
+                  </AppText>
+                </AppText>
+                {item.emergency ? (
+                  <View className="gap-2">
+                    <AppText style={{ fontFamily: fontFamilies.hind.regular, fontSize: 14, lineHeight: 22, color: theme.colors.subtle, textDecorationLine: 'line-through' }}>
+                      {formatMoney(item.price, locale, t('common.currency'))}
+                    </AppText>
+                    <DealTimer expiresAt={item.emergency.expiresAt} discountPercent={item.emergency.discountPercent} />
+                  </View>
+                ) : null}
+              </View>
 
-        <Card className="gap-2">
-          <AppText variant="label">{t('common.harvestInfo')}</AppText>
-          <AppText variant="caption">
-            {t('common.district')}: {item.harvestInfo.district}
-          </AppText>
-          <AppText variant="caption">
-            {t('common.variety')}: {item.harvestInfo.variety}
-          </AppText>
-          <AppText variant="caption">
-            {t('common.date')}:{' '}
-            {formatDateTime(item.harvestDate, locale, { dateOnly: true }) || t('common.notAvailable')}
-          </AppText>
-        </Card>
+              <View className="flex-row flex-wrap gap-2">
+                <View className="rounded-full border border-line bg-surface-muted px-3 py-1.5">
+                  <AppText style={{ fontFamily: fontFamilies.hind.medium, fontSize: 13, lineHeight: 20, color: theme.colors.neel }}>
+                    {t('common.minOrderQty')}: {formatNumber(item.minOrderQty, locale)}
+                  </AppText>
+                </View>
+                <View className="rounded-full border border-line bg-surface-muted px-3 py-1.5">
+                  <AppText style={{ fontFamily: fontFamilies.hind.medium, fontSize: 13, lineHeight: 20, color: theme.colors.neel }}>
+                    {t('common.stock')}: {formatNumber(item.stock, locale)}
+                  </AppText>
+                </View>
+                <View className="rounded-full border border-line bg-surface-muted px-3 py-1.5">
+                  <AppText style={{ fontFamily: fontFamilies.hind.medium, fontSize: 13, lineHeight: 20, color: theme.colors.neel }}>
+                    {t('common.rating')}: {rating.average.toFixed(1)} ({formatNumber(rating.count, locale)})
+                  </AppText>
+                </View>
+              </View>
 
-        <Card className="gap-3">
-          <AppText variant="label">{t('buyer.product.farmerTitle')}</AppText>
-          <AppText className="font-semibold">{item.sellerId}</AppText>
-          <Link href={{ pathname: '/buyer/farmer/[farmerId]', params: { farmerId: item.sellerId } }}>
-            <AppText className="font-semibold text-primary">
-              {t('buyer.product.viewFarmer')}
+              <AppText variant="caption">{t('buyer.product.unitConversion')}</AppText>
+            </Card>
+
+            <Card className="gap-3 p-5">
+              <AppText variant="label">{t('buyer.product.farmerTitle')}</AppText>
+              <AppText style={{ fontFamily: fontFamilies.hind.semibold, fontSize: 16, lineHeight: 24, color: theme.colors.neel }}>{item.sellerId}</AppText>
+              <Link href={{ pathname: '/buyer/farmer/[farmerId]', params: { farmerId: item.sellerId } }}>
+                <AppText style={{ fontFamily: fontFamilies.hind.semibold, fontSize: 15, lineHeight: 24, color: theme.colors.primary }}>
+                  {t('buyer.product.viewFarmer')}
+                </AppText>
+              </Link>
+              <ReputationBadge reputation={item.reputation} />
+            </Card>
+          </View>
+        </View>
+
+        <View className={isDesktop ? 'flex-row gap-4' : 'gap-4'}>
+          <Card className={isDesktop ? 'min-w-0 flex-1 gap-2 p-5' : 'gap-2 p-5'}>
+            <AppText variant="label">{t('common.description')}</AppText>
+            <AppText>{description}</AppText>
+          </Card>
+
+          <Card className={isDesktop ? 'min-w-0 flex-1 gap-2 p-5' : 'gap-2 p-5'}>
+            <AppText variant="label">{t('common.harvestInfo')}</AppText>
+            <AppText variant="caption">{t('common.district')}: {item.harvestInfo.district || t('common.notAvailable')}</AppText>
+            <AppText variant="caption">{t('common.variety')}: {item.harvestInfo.variety || t('common.notAvailable')}</AppText>
+            <AppText variant="caption">
+              {t('common.date')}: {formatDateTime(item.harvestDate, locale, { dateOnly: true }) || t('common.notAvailable')}
             </AppText>
-          </Link>
-          <ReputationBadge reputation={item.reputation} />
-        </Card>
+          </Card>
+        </View>
 
-        <Card className="gap-3">
-          <QuantityStepper
-            value={quantity}
-            min={item.minOrderQty}
-            max={Math.max(item.minOrderQty, item.stock)}
-            onChange={(next) => setQuantityInput(String(next))}
-            disabled={cartMutation.isPending}
-          />
-          <Button
-            label={t('buyer.product.addToCart')}
-            loading={cartMutation.isPending}
-            onPress={() => cartMutation.mutate({ productId: item.id, quantity })}
-          />
-          <Button
-            label={
-              saved ? t('buyer.product.removeFromWishlist') : t('buyer.product.addToWishlist')
-            }
-            variant="outline"
-            loading={wishlistMutation.isPending}
-            onPress={() =>
-              saved ? setWishlistRemoveOpen(true) : wishlistMutation.mutate({ productId: item.id, saved })
-            }
-          />
-          {actionError ? (
-            <AppText variant="error">
-              {t(buyerApiErrorKey((actionError as { code?: string }).code))}
-            </AppText>
-          ) : null}
-          {actionMessage ? <AppText>{t(actionMessage)}</AppText> : null}
-        </Card>
+        <ReviewSection productId={item.id} />
+
         <ConfirmDialog
           visible={wishlistRemoveOpen}
           title={t('buyer.wishlist.removeConfirmTitle')}
@@ -215,8 +280,6 @@ export default function ProductDetailScreen() {
           onConfirm={() => wishlistMutation.mutate({ productId: item.id, saved: true })}
           onCancel={() => setWishlistRemoveOpen(false)}
         />
-
-        <ReviewSection productId={item.id} />
       </View>
     </BuyerPage>
   );

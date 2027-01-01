@@ -14,6 +14,7 @@ import { buyerApiErrorKey } from '@/features/buyer/errorMessages';
 import { listBuyerOrders } from '@/features/buyer/orderService';
 import { ORDER_STATUSES, type OrderStatus } from '@/features/orders/types';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { fontFamilies, theme } from '@/theme';
 import { formatDateTime, formatMoney } from '@/utils/units';
 
 type StatusFilter = 'all' | OrderStatus;
@@ -50,10 +51,10 @@ export default function BuyerOrdersScreen() {
       </View>
 
       {orders.isPending ? (
-        <View className="gap-2">
-          <Skeleton height={72} />
-          <Skeleton height={72} />
-          <Skeleton height={72} />
+        <View className="gap-3">
+          <Skeleton height={110} />
+          <Skeleton height={110} />
+          <Skeleton height={110} />
         </View>
       ) : null}
       {orders.isError ? (
@@ -71,26 +72,38 @@ export default function BuyerOrdersScreen() {
         />
       ) : null}
 
-      {items.map((order) => (
-        <Card key={order.id} className="gap-2">
-          <View className="flex-row items-center justify-between gap-3">
-            <AppText className="font-semibold">#{order.id.slice(0, 8)}</AppText>
-            <StatusBadge status={order.status} />
-          </View>
-          <AppText variant="caption">
-            {formatDateTime(order.createdAt, locale) || t('common.notAvailable')}
-          </AppText>
-          <AppText>
-            {t('buyer.orders.itemCount', { count: order.items.length })} · {t('common.price')}{' '}
-            {formatMoney(order.totalAmount, locale, t('common.currency'))}
-          </AppText>
-          <Button
-            label={t('common.details')}
-            variant="outline"
-            onPress={() => router.push({ pathname: '/buyer/orders/[id]', params: { id: order.id } })}
-          />
-        </Card>
-      ))}
+      <View className="gap-3">
+        {items.map((order) => (
+          <Card key={order.id} className="gap-3 p-4">
+            <View className="flex-row flex-wrap items-start justify-between gap-3">
+              <View className="gap-1">
+                <AppText style={{ fontFamily: fontFamilies.anek.semibold, fontSize: 20, lineHeight: 30, color: theme.colors.neel, fontVariant: ['tabular-nums'] }}>
+                  #{order.id.slice(0, 8)}
+                </AppText>
+                <AppText variant="caption">
+                  {formatDateTime(order.createdAt, locale) || t('common.notAvailable')}
+                </AppText>
+              </View>
+              <StatusBadge status={order.status} />
+            </View>
+            <View className="flex-row flex-wrap items-center justify-between gap-3">
+              <AppText variant="caption">
+                {t('buyer.orders.itemCount', { count: order.items.length })}
+              </AppText>
+              <AppText style={{ fontFamily: fontFamilies.anek.semibold, fontSize: 20, lineHeight: 30, color: theme.colors.neel, fontVariant: ['tabular-nums'] }}>
+                {formatMoney(order.totalAmount, locale, t('common.currency'))}
+              </AppText>
+            </View>
+            <View className="self-start min-w-[140px]">
+              <Button
+                label={t('common.details')}
+                variant="outline"
+                onPress={() => router.push({ pathname: '/buyer/orders/[id]', params: { id: order.id } })}
+              />
+            </View>
+          </Card>
+        ))}
+      </View>
 
       {orders.hasNextPage ? (
         <Button
