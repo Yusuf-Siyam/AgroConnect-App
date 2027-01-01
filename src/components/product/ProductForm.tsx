@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Pressable, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/common/AppText';
 import { AutoSuggestField } from '@/components/common/AutoSuggestField';
@@ -40,6 +41,7 @@ import { useBackNavigation } from '@/features/navigation/useBackNavigation';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useAuth } from '@/providers/AuthProvider';
 import { getUploadConfig } from '@/services/cloudinaryUpload';
+import { fontFamilies, theme } from '@/theme';
 
 const MAX_IMAGES = 5;
 
@@ -60,6 +62,23 @@ const emptyValues: ProductFormValues = {
   status: 'draft',
 };
 
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className="gap-4 p-5">
+      <AppText style={{ fontFamily: fontFamilies.anek.semibold, fontSize: 18, lineHeight: 28, color: theme.colors.neel }}>
+        {title}
+      </AppText>
+      {children}
+    </Card>
+  );
+}
+
 export function ProductForm({
   product,
   uploadErrorMessage,
@@ -69,6 +88,9 @@ export function ProductForm({
 }) {
   const { t } = useTranslation();
   const { profile } = useAuth();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isDesktop = width >= 1024;
   const { goBack } = useBackNavigation({ fallbackHref: '/farmer/products' });
   const queryClient = useQueryClient();
   const [images, setImages] = useState<string[]>(product?.images ?? []);
@@ -263,96 +285,49 @@ export function ProductForm({
     label: t(`product.status.${s}` as TranslationKey),
   }));
 
+  const busy = formState.isSubmitting || save.isPending || !!uploadProgress;
+  const canPick = uploadsEnabled && (product ? images.length : stagedImages.length) < MAX_IMAGES && !uploadProgress;
+
+  const footer = (
+    <View
+      className="border-t border-line bg-surface/95 px-4 pt-3"
+      style={{ paddingBottom: isDesktop ? 12 : Math.max(insets.bottom, 10) + 84 }}
+    >
+      <View className="mx-auto w-full max-w-6xl flex-row gap-2">
+        <View className="flex-1">
+          <Button
+            label={t('farmer.products.saveDraft')}
+            variant="outline"
+            onPress={() => void submitWithStatus('draft')}
+            loading={busy}
+            disabled={busy}
+          />
+        </View>
+        <View className="flex-1">
+          <Button
+            label={t('farmer.products.publish')}
+            onPress={() => void submitWithStatus('active')}
+            loading={busy}
+            disabled={busy}
+          />
+        </View>
+      </View>
+    </View>
+  );
+
   return (
     <FarmerPage
       title={t(product ? 'farmer.products.editTitle' : 'farmer.products.createTitle')}
       subtitle={t('farmer.products.subtitle')}
+      footer={footer}
     >
       <View className="gap-4">
-        <Card className="gap-4">
-          <AppText className="font-semibold">{t('farmer.products.basicInfo')}</AppText>
-          {suggestField('nameBn', t('common.nameBn'), CROP_SUGGESTIONS, 'bn')}
-          {suggestField('nameEn', t('common.nameEn'), CROP_SUGGESTIONS, 'en')}
-          <Controller
-            control={control}
-            name="category"
-            render={({ field: input, fieldState }) => (
-              <SearchableSelectField
-                label={t('common.category')}
-                value={input.value}
-                options={categoryOptions}
-                onChange={input.onChange}
-                placeholder={t('farmer.products.categoryPlaceholder')}
-                error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
-              />
-            )}
-          />
-          {field('descriptionBn', t('common.descriptionBn'), { multiline: true, numberOfLines: 4, textAlignVertical: 'top' })}
-          {field('descriptionEn', t('common.descriptionEn'), { multiline: true, numberOfLines: 4, textAlignVertical: 'top' })}
-        </Card>
-
-        <Card className="gap-4">
-          <AppText className="font-semibold">{t('farmer.products.pricingStock')}</AppText>
-          {field('price', t('common.price'), { keyboardType: 'decimal-pad' })}
-          <Controller
-            control={control}
-            name="unit"
-            render={({ field: input, fieldState }) => (
-              <SearchableSelectField
-                label={t('common.unit')}
-                value={input.value}
-                options={unitOptions}
-                onChange={(value) => input.onChange(value as ProductFormValues['unit'])}
-                placeholder={t('farmer.products.unitPlaceholder')}
-                error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
-              />
-            )}
-          />
-          {field('stock', t('common.stock'), { keyboardType: 'number-pad' })}
-          {field('lowStockThreshold', t('common.lowStockThreshold'), { keyboardType: 'number-pad' })}
-          {field('minOrderQty', t('common.minOrderQty'), { keyboardType: 'number-pad' })}
-          <Controller
-            control={control}
-            name="status"
-            render={({ field: input, fieldState }) => (
-              <SearchableSelectField
-                label={t('common.status')}
-                value={input.value}
-                options={statusOptions}
-                onChange={(value) => input.onChange(value as ProductFormValues['status'])}
-                placeholder={t('farmer.products.statusPlaceholder')}
-                error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
-              />
-            )}
-          />
-        </Card>
-
-        <Card className="gap-4">
-          <AppText className="font-semibold">{t('farmer.products.harvestInfo')}</AppText>
-          <Controller
-            control={control}
-            name="harvestDate"
-            render={({ field: input, fieldState }) => (
-              <DatePickerField
-                label={t('common.harvestDate')}
-                value={input.value}
-                onChange={input.onChange}
-                placeholder={t('common.datePlaceholder')}
-                error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
-              />
-            )}
-          />
-          {suggestField('district', t('common.district'), BANGLADESH_DISTRICT_SUGGESTIONS, 'en')}
-          {suggestField('variety', t('common.variety'), VARIETY_SUGGESTIONS, 'en')}
-        </Card>
-
-        <Card className="gap-4">
-          <AppText className="font-semibold">{t('farmer.products.imageInfo')}</AppText>
+        <Section title={t('farmer.products.section.photos')}>
           <AppText variant="caption">{t('farmer.products.imageLimit')}</AppText>
           <View className="flex-row flex-wrap gap-3">
             {(product ? images : stagedImages.map((item) => item.uri)).map((uri, index) => (
               <View key={`${uri}-${index}`} className="items-center gap-1">
-                <Image source={{ uri }} className="h-20 w-20 rounded-xl bg-canvas" />
+                <Image source={{ uri }} className="h-24 w-24 rounded-[10px] border border-line bg-surface-muted" />
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t('common.remove')}
@@ -360,9 +335,7 @@ export function ProductForm({
                     if (product) {
                       setImages((current) => current.filter((_, itemIndex) => itemIndex !== index));
                     } else {
-                      setStagedImages((current) =>
-                        current.filter((_, itemIndex) => itemIndex !== index),
-                      );
+                      setStagedImages((current) => current.filter((_, itemIndex) => itemIndex !== index));
                     }
                   }}
                   className="min-h-11 justify-center px-2"
@@ -383,57 +356,123 @@ export function ProductForm({
           ) : null}
           {uploadError ? <AppText variant="error">{uploadError}</AppText> : null}
           {uploadErrorMessage ? <AppText variant="error">{uploadErrorMessage}</AppText> : null}
-          <Button
-            label={t('farmer.products.addImages')}
-            variant="outline"
-            loading={!!uploadProgress}
-            disabled={
-              !uploadsEnabled ||
-              (product ? images.length : stagedImages.length) >= MAX_IMAGES ||
-              !!uploadProgress
-            }
-            onPress={() => void pickImages()}
-          />
-          {uploadState === 'loading' ? (
-            <AppText variant="caption">{t('farmer.products.uploadStatusChecking')}</AppText>
-          ) : null}
+          <View className="self-start">
+            <Button
+              label={t('farmer.products.addImages')}
+              variant="outline"
+              loading={!!uploadProgress}
+              disabled={!canPick}
+              onPress={() => void pickImages()}
+            />
+          </View>
+          {uploadState === 'loading' ? <AppText variant="caption">{t('farmer.products.uploadStatusChecking')}</AppText> : null}
           {uploadState === 'error' ? (
             <View className="gap-2">
               <AppText variant="error">{t(farmerApiErrorKey(uploadErrorCode))}</AppText>
-              <Button
-                label={t('common.retry')}
-                variant="outline"
-                loading={uploads.isFetching}
-                disabled={uploads.isFetching}
-                onPress={() => void uploads.refetch()}
-              />
+              <View className="self-start">
+                <Button label={t('common.retry')} variant="outline" loading={uploads.isFetching} disabled={uploads.isFetching} onPress={() => void uploads.refetch()} />
+              </View>
             </View>
           ) : null}
-          {uploadState === 'disabled' ? (
-            <AppText variant="caption" className="text-amber-700">{t('error.uploadNotConfigured')}</AppText>
-          ) : null}
-        </Card>
+          {uploadState === 'disabled' ? <AppText variant="caption" className="text-amber-700">{t('error.uploadNotConfigured')}</AppText> : null}
+        </Section>
+
+        <Section title={t('farmer.products.section.priceMoq')}>
+          <View className="flex-row flex-wrap gap-4">
+            <View className="min-w-[220px] flex-1">{suggestField('nameBn', t('common.nameBn'), CROP_SUGGESTIONS, 'bn')}</View>
+            <View className="min-w-[220px] flex-1">{suggestField('nameEn', t('common.nameEn'), CROP_SUGGESTIONS, 'en')}</View>
+          </View>
+          <Controller
+            control={control}
+            name="category"
+            render={({ field: input, fieldState }) => (
+              <SearchableSelectField
+                label={t('common.category')}
+                value={input.value}
+                options={categoryOptions}
+                onChange={input.onChange}
+                placeholder={t('farmer.products.categoryPlaceholder')}
+                error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
+              />
+            )}
+          />
+          <View className="flex-row flex-wrap gap-4">
+            <View className="min-w-[220px] flex-1">{field('price', t('common.price'), { keyboardType: 'decimal-pad' })}</View>
+            <View className="min-w-[220px] flex-1">
+              <Controller
+                control={control}
+                name="unit"
+                render={({ field: input, fieldState }) => (
+                  <SearchableSelectField
+                    label={t('common.unit')}
+                    value={input.value}
+                    options={unitOptions}
+                    onChange={(value) => input.onChange(value as ProductFormValues['unit'])}
+                    placeholder={t('farmer.products.unitPlaceholder')}
+                    error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
+                  />
+                )}
+              />
+            </View>
+          </View>
+          <View className="flex-row flex-wrap gap-4">
+            <View className="min-w-[220px] flex-1">{field('minOrderQty', t('common.minOrderQty'), { keyboardType: 'number-pad' })}</View>
+            <View className="min-w-[220px] flex-1">
+              <Controller
+                control={control}
+                name="status"
+                render={({ field: input, fieldState }) => (
+                  <SearchableSelectField
+                    label={t('common.status')}
+                    value={input.value}
+                    options={statusOptions}
+                    onChange={(value) => input.onChange(value as ProductFormValues['status'])}
+                    placeholder={t('farmer.products.statusPlaceholder')}
+                    error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
+                  />
+                )}
+              />
+            </View>
+          </View>
+          <View className="flex-row flex-wrap gap-4">
+            <View className="min-w-[220px] flex-1">{field('descriptionBn', t('common.descriptionBn'), { multiline: true, numberOfLines: 4, textAlignVertical: 'top' })}</View>
+            <View className="min-w-[220px] flex-1">{field('descriptionEn', t('common.descriptionEn'), { multiline: true, numberOfLines: 4, textAlignVertical: 'top' })}</View>
+          </View>
+        </Section>
+
+        <Section title={t('farmer.products.section.stock')}>
+          <View className="flex-row flex-wrap gap-4">
+            <View className="min-w-[220px] flex-1">{field('stock', t('common.stock'), { keyboardType: 'number-pad' })}</View>
+            <View className="min-w-[220px] flex-1">{field('lowStockThreshold', t('common.lowStockThreshold'), { keyboardType: 'number-pad' })}</View>
+          </View>
+        </Section>
+
+        <Section title={t('farmer.products.section.harvest')}>
+          <View className="flex-row flex-wrap gap-4">
+            <View className="min-w-[220px] flex-1">
+              <Controller
+                control={control}
+                name="harvestDate"
+                render={({ field: input, fieldState }) => (
+                  <DatePickerField
+                    label={t('common.harvestDate')}
+                    value={input.value}
+                    onChange={input.onChange}
+                    placeholder={t('common.datePlaceholder')}
+                    error={fieldState.error ? t(validationKey(fieldState.error.message)) : undefined}
+                  />
+                )}
+              />
+            </View>
+            <View className="min-w-[220px] flex-1">{suggestField('district', t('common.district'), BANGLADESH_DISTRICT_SUGGESTIONS, 'en')}</View>
+          </View>
+          <View className="flex-row flex-wrap gap-4">
+            <View className="min-w-[220px] flex-1">{suggestField('variety', t('common.variety'), VARIETY_SUGGESTIONS, 'en')}</View>
+            <View className="min-w-[220px] flex-1" />
+          </View>
+        </Section>
 
         {saveError ? <AppText variant="error">{t(saveError)}</AppText> : null}
-        <View className="flex-row gap-2">
-          <View className="flex-1">
-            <Button
-              label={t('farmer.products.saveDraft')}
-              variant="outline"
-              onPress={() => void submitWithStatus('draft')}
-              loading={formState.isSubmitting || save.isPending || !!uploadProgress}
-              disabled={formState.isSubmitting || save.isPending || !!uploadProgress}
-            />
-          </View>
-          <View className="flex-1">
-            <Button
-              label={t('farmer.products.publish')}
-              onPress={() => void submitWithStatus('active')}
-              loading={formState.isSubmitting || save.isPending || !!uploadProgress}
-              disabled={formState.isSubmitting || save.isPending || !!uploadProgress}
-            />
-          </View>
-        </View>
       </View>
     </FarmerPage>
   );

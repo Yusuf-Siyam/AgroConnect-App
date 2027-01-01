@@ -10,12 +10,14 @@ export function Screen({
   maxWidthClassName = 'max-w-none',
   contentClassName = '',
   bottomPadding = 96,
+  footer,
 }: {
   children: ReactNode;
   scroll?: boolean;
   maxWidthClassName?: string;
   contentClassName?: string;
   bottomPadding?: number;
+  footer?: ReactNode;
 }) {
   const shell = useAppShell();
   // When inside AppShell, the shell handles top safe area/header; avoid double top inset.
@@ -50,6 +52,7 @@ export function Screen({
         style={{ flex: 1, minHeight: 0 }}
       >
         {content}
+        {footer ? <View>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

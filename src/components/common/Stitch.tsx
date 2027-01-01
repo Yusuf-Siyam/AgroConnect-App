@@ -47,6 +47,9 @@ export function Stitch({
           flexDirection: isHorizontal ? 'row' : 'column',
           alignItems: 'center',
           gap,
+          flexWrap: isHorizontal ? 'wrap' : 'nowrap',
+          justifyContent: 'center',
+          maxWidth: '100%',
         },
         style,
       ]}
