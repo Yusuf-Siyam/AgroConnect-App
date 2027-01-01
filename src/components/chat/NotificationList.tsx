@@ -49,7 +49,7 @@ export function NotificationList({ uid }: { uid: string }) {
           accessibilityRole="link"
           onPress={() => router.push('/chat/notifications' as Href)}
         >
-          <AppText className="font-semibold text-primary">{t('chat.notifications.viewAll')}</AppText>
+          <AppText className="font-semibold" style={{ color: "var(--thread, #6B2D78)" }}>{t('chat.notifications.viewAll')}</AppText>
         </TouchableOpacity>
       </View>
       {markRead.isError ? (
@@ -68,14 +68,14 @@ export function NotificationList({ uid }: { uid: string }) {
               if (!notification.readAt) markRead.mutate(notification.id);
             }}
           >
-            <Card className={notification.readAt ? '' : 'border-primary'}>
+            <Card className={notification.readAt ? '' : 'border-[var(--thread,#6B2D78)]'}>
               <View className="flex-row items-center gap-2">
                 <View className="flex-1 gap-0.5">
                   <AppText className="font-semibold">{text.title}</AppText>
                   <AppText variant="caption">{text.body}</AppText>
                 </View>
                 {notification.readAt ? null : (
-                  <View className="h-2 w-2 rounded-full bg-primary" />
+                  <View className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--thread, #6B2D78)" }} />
                 )}
               </View>
             </Card>

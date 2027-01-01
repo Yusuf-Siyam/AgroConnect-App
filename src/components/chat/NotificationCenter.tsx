@@ -99,7 +99,7 @@ export function NotificationCenter() {
               accessibilityRole="link"
               onPress={() => void openNotification(notification)}
             >
-              <Card className={notification.readAt ? '' : 'border-primary'}>
+              <Card className={notification.readAt ? '' : 'border-[var(--thread,#6B2D78)]'}>
                 <View className="flex-row items-start gap-2">
                   <View className="flex-1 gap-0.5">
                     <AppText className="font-semibold">{text.title}</AppText>
@@ -109,7 +109,7 @@ export function NotificationCenter() {
                     </AppText>
                   </View>
                   {notification.readAt ? null : (
-                    <View className="mt-1 h-2.5 w-2.5 rounded-full bg-primary" />
+                    <View className="mt-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "var(--thread, #6B2D78)" }} />
                   )}
                 </View>
               </Card>

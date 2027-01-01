@@ -79,8 +79,8 @@ export default function ChatThreadScreen() {
         <View className="border-b border-line bg-surface/95">
           <View className="mx-auto w-full max-w-4xl flex-row items-center gap-3 px-4 py-3 sm:px-6">
             <NavigationBackButton compact />
-            <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-soft">
-              <AppText className="font-semibold text-primary-dark">{title.trim().slice(0, 1).toUpperCase()}</AppText>
+            <View className="h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--thread-tint, #E3F1E9)' }}>
+              <AppText className="font-semibold" style={{ color: 'var(--thread-dark, #0E5337)' }}>{title.trim().slice(0, 1).toUpperCase()}</AppText>
             </View>
             <View className="flex-1">
               <AppText variant="cardTitle">{title}</AppText>
@@ -119,9 +119,10 @@ export default function ChatThreadScreen() {
                 key={message.id}
                 className={`max-w-[85%] rounded-2xl px-4 py-3 ${
                   mine
-                    ? 'self-end rounded-br-md bg-primary'
+                    ? 'self-end rounded-br-md'
                     : 'self-start rounded-bl-md border border-line bg-surface'
                 }`}
+                style={mine ? { backgroundColor: 'var(--thread, #6B2D78)' } : undefined}
               >
                 <AppText className={mine ? 'text-white' : 'text-ink'}>{message.text}</AppText>
                 <AppText variant="caption" className={mine ? 'mt-1 text-white/80' : 'mt-1 text-muted'}>

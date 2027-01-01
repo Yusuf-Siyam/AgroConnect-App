@@ -91,8 +91,8 @@ export default function ChatListScreen() {
                 onPress={() => router.push(`/chat/${chat.id}` as Href)}
               >
                 <Card className="flex-row items-center gap-4 p-4">
-                  <View className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
-                    <AppText className="font-semibold text-primary-dark">
+                  <View className="h-11 w-11 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--thread-tint, #E3F1E9)' }}>
+                    <AppText className="font-semibold" style={{ color: 'var(--thread-dark, #0E5337)' }}>
                       {title.trim().slice(0, 1).toUpperCase()}
                     </AppText>
                   </View>
@@ -105,7 +105,7 @@ export default function ChatListScreen() {
                     </AppText>
                   </View>
                   {unread > 0 ? (
-                    <View className="min-w-6 items-center rounded-full bg-primary px-2 py-1">
+                    <View className="min-w-6 items-center rounded-full px-2 py-1" style={{ backgroundColor: 'var(--thread, #6B2D78)' }}>
                       <AppText className="text-xs font-semibold text-white">{unread}</AppText>
                     </View>
                   ) : null}
